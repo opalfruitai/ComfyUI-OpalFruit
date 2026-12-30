@@ -8,6 +8,8 @@ Implementation commit: `3557cd6c7f112304f316703dff60559e7e84f6f6`
 
 ## Delivery status
 
+**Scope correction:** the user approved seven standalone MPC nodes directly on the main workflow canvas on 2026-12-30. The historical promoted-subgraph findings and earlier remediation evidence below are retained for traceability, but only the revised standalone scope is authoritative. See the latest scope correction section at the end of this report.
+
 Implementation and isolated automated tests complete; independent review and real ComfyUI acceptance remain outstanding. No merge or release. Existing YAML and contact-sheet processing implementations and development fixture contents are unchanged.
 
 ## Changes
@@ -49,7 +51,7 @@ Coverage: the standard-library `trace.Trace(count=1, trace=0)` executed the Pyth
 
 The tests cover discovery, parser validation, all modes, seed wrap/large seeds, deterministic RNG isolation, seven-stage accumulation, read-only active-source handling, path rejection, cache edits/replacement/deletion, route and node registration, and frontend mode/selection restoration, stale IDs, renames, refresh races, and seed guard behaviour. Mocked frontend tests are not a substitute for testing the real widget implementation.
 
-## Outstanding manual acceptance
+## Original manual acceptance (historical; superseded below)
 
 On the user's ComfyUI 0.50.0 installation, record the actual frontend version (the pinned version is not proof of the deployed version).
 
@@ -94,7 +96,7 @@ Linux Python 3.12.16, PyYAML 6.0.3, Pillow 13.0.0, Node v24.24.0, coverage.py 7.
 
 Existing node registration and regression tests pass as part of the full suite; the previous nodes, frontend implementation, runtime library and fixture files were unchanged. No new runtime dependency, no change to public MPC contract or production content.
 
-### Remaining acceptance gates
+### Original remaining acceptance gates (historical; superseded below)
 
 - Native Windows CI and updated Linux CI results must be checked for the pushed revision. 
 - Run the lighting host procedure, establish the supported per-instance configuration mechanism and effective seed serialization guard, remediate H-01/H-02, turn the reproduction tests into passing regressions, and obtain independent re-review of all findings.
@@ -103,3 +105,19 @@ Existing node registration and regression tests pass as part of the full suite; 
 ### Remote CI verification
 
 [CI run 15](https://github.com/opalfruitai/ComfyUI-OpalFruit/actions/runs/52795419236) completed successfully against `6cb7aaadae9aae9c11c38ee7aabea2ff7ca889c0`. Both Linux Python/Node coverage gates and the Windows MPC filesystem job passed. Windows log explicitly shows `test_native_windows_hidden_attributes ... ok`, with all 17 MPC tests run; declared dependencies resolved to PyYAML 6.0.5 and Pillow 13.0.0. Linux log confirms 64 tests (2 Windows-only skips), 98.05% statement / 96.59% branch coverage, JavaScript 100% line / 96.30% branch and 2 intentional TODO reproductions. This verifies native Windows hidden discovery and the measured coverage gates, not live ComfyUI feasibility or independent finding closure. All five review threads remain open; H-01/H-02 still block acceptance.
+
+## Approved scope correction — 2026-12-30
+
+The dedicated MPC node replaces the earlier per-paragraph subgraph approach. Seven MPC instances are linked directly on the workflow canvas in the agreed paragraph order, with independent node configuration. No parent subgraph, promoted widgets, shared definition state or extra assembler is required.
+
+Architecture decision: https://github.com/opalfruitai/knowledge/blob/81067ce2869a0fd2eb5183a270832f78e2c1aec2/projects/comfyui-opalfruit/ComfyUI-OpalFruit%20%E2%80%94%20Modular%20Prompt%20Construction%20Architecture.md. The updated implementation and remediation briefs supersede the earlier promoted-widget requirements. Historical source evidence, coverage, CI and reproduction results above remain unchanged.
+
+| Finding | Current disposition |
+| --- | --- |
+| H-01 | Outside revised scope; original promoted callback defect not claimed fixed. No subgraph feasibility gate. |
+| H-02 | Open for standalone unsafe numeric literals at raw workflow save/reload and effective queue boundaries, including exact backend links/API. The promoted-literal reproduction is outside scope. |
+| M-01 | Implemented, pending independent review. |
+| L-01 | Implemented; native Windows test passed in CI, pending independent review. |
+| M-02 | Coverage targets met in prior run; reassess standalone effective boundary regressions and retire promotion-only TODO reproductions from active tests in the next remediation pass. Re-run tests and coverage. |
+
+Next: remediate standalone seed precision while retaining the uint64 backend range, run automated regression and coverage checks, independently re-review the applicable findings, then validate one direct lighting instance plus independent configuration of two direct instances, seven directly chained nodes, LoRA injection and Krea 2 generation. See [updated standalone lighting diagnostic](lighting-diagnostic.md). The previous [promoted diagnostic](https://github.com/opalfruitai/ComfyUI-OpalFruit/blob/efd48302cf50b4377da47b685e465d0fc2e94bfc/docs/engineering/OPA-31/lighting-promoted-diagnostic.json) is a historical artifact, not a recommended workflow or acceptance requirement. No production code/tests changed or new tests run as part of this documentation-only correction. PR #7 remains open and OPA-31 remains In Progress; no merge, release or closure.

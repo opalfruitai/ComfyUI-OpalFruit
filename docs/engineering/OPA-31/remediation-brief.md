@@ -9,33 +9,24 @@ Review: https://github.com/opalfruitai/ComfyUI-OpalFruit/pull/7#pullrequestrevie
 
 ## Authorised scope
 
-Address all five review findings on the existing branch and PR. The [approved implementation brief](implementation-brief.md) remains authoritative. Preserve the generic MPC architecture, public interface, runtime library, deterministic seed reservation, existing nodes and fixtures. No core patches, third-party runtime nodes, unrelated refactoring, new issue/PR, merge or release. Verify remote HEAD, repository instructions and review threads before editing. The review verdict is REQUEST CHANGES, published as a COMMENT because the connected author account cannot formally request changes on its own PR.
+Address the applicable findings on the existing branch and PR. User-approved scope clarification (2026-12-30): seven standalone instances directly on the canvas, each with its own controls. The earlier per-paragraph subgraph concept was superseded by the dedicated node. H-01 is outside scope; H-02 is retained only for standalone seed precision and genuine linked/API paths. Keep the original review and diagnostic evidence as history; no finding is claimed technically fixed solely by a scope change. The original remediation brief is preserved at commit `99c5c4ee0aa94f1aeee8b98907acc27904753933`. The [approved implementation brief](implementation-brief.md) remains authoritative. Preserve the generic MPC architecture, public interface, runtime library, deterministic seed reservation, existing nodes and fixtures. No core patches, third-party runtime nodes, unrelated refactoring, new issue/PR, merge or release. Verify remote HEAD, repository instructions and review threads before editing. The review verdict is REQUEST CHANGES, published as a COMMENT because the connected author account cannot formally request changes on its own PR.
 
-## Phase 1 — Frontend feasibility and remediation
+## Phase 1 — Standalone frontend and seed precision
 
-Target ComfyUI v0.50.0 and pinned frontend v1.62.3; verify the deployed version separately. Inspect upstream promotedInputWidget.ts, adoptPromotedWidgetValue.ts, ExecutableNodeDTO.ts, executionUtil.ts and LGraphNode.ts. Establish a minimal lighting-node proof in a real compatible host before adopting a substantial workaround. If a real host is unavailable, record the blocker and prepare a reproducible diagnostic workflow and manual procedure for the user's installation; source-shaped tests are not live acceptance. Do not claim feasibility proven or proceed with an invasive speculative workaround. Seek agreement before changing the approved UX or interface.
+Target ComfyUI v0.50.0 and pinned frontend v1.62.3; verify deployed versions separately. Validate actual direct node widget, workflow serialization and effective queue behaviour. No parent subgraph feasibility gate. If a real host is unavailable, record remaining operational validation limitations and prepare a reproducible standalone diagnostic; continue focused source-based remediation and automated testing without claiming live acceptance.
 
-### H-01 — Promoted configuration callbacks
+### H-01 — Promoted configuration callbacks (outside revised scope)
 
-[Finding](https://github.com/opalfruitai/ComfyUI-OpalFruit/pull/7#discussion_r5100525421), web/mpc.js:112–128.
+[Original finding](https://github.com/opalfruitai/ComfyUI-OpalFruit/pull/7#discussion_r5100525421), web/mpc.js:112–128. The original review correctly identified a problem in the out-of-scope promoted-widget configuration. No parent widget promotion is required. Do not implement a workaround, mutate shared subgraph definitions, or make promoted-widget compatibility an acceptance gate. Preserve the original finding and diagnostic as historical evidence. Standalone mode visibility, discovery, cascading invalidation, independent TXT/YAML selections, refresh, stable IDs, stale choices, save/reload, async ordering and endpoint failures remain required across independent direct nodes.
 
-Promoted widgets maintain host-instance state rather than writing through to inner widgets. Review diagnostic: parent mode wildcard, inner mode off, library hidden, zero discovery calls.
+### H-02 — Standalone seed precision (open)
 
-- [ ] Establish supported host-instance-aware configuration and discovery, including mode visibility, cascading invalidation, separate TXT/YAML selections, refresh, stale choices and stable IDs.
-- [ ] Preserve independent instances of the same subgraph definition; do not mutate shared inner definitions to emulate per-instance state.
-- [ ] Verify direct and promoted controls, save/reload, asynchronous response ordering and endpoint failures. Test two instances with different configurations.
-- [ ] Record upstream API evidence and actual host proof or explicitly identify the unresolved host blocker.
+[Original finding](https://github.com/opalfruitai/ComfyUI-OpalFruit/pull/7#discussion_r5100525429), web/mpc.js:133–142. The original promoted literal bypass reproduction is out of scope, but native direct INT inputs and raw workflow save can still silently round or persist unsafe numbers; direct queue guard alone is insufficient.
 
-### H-02 — Promoted seed precision
-
-[Finding](https://github.com/opalfruitai/ComfyUI-OpalFruit/pull/7#discussion_r5100525429), web/mpc.js:133–142.
-
-Promoted literals appear as links internally and can overwrite the guarded inner value during prompt serialization. Diagnostic: requested 9007199254740993, emitted 9007199254740992 without error.
-
-- [ ] Distinguish promoted literals from genuine backend INT connections at the effective queue and workflow serialization boundaries.
-- [ ] Preserve exact seeds or reject unsafe literals explicitly before silent persistence/queueing; document supported exact input paths. Do not narrow the backend uint64 range.
-- [ ] Test direct and promoted values at 2**53-1, 2**53 and 2**53+1, genuine linked exact integers, API decimal-string uint64 maximum, modulo wraparound and fixed +100 reservation.
-- [ ] Verify actual workflow save/reload and API prompt payload; acknowledge native host coercion limitations and do not claim exact UI entry where unsupported.
+- [ ] Establish actual standalone effective queue and workflow save/reload boundaries from upstream source; distinguish genuine linked INTs from direct widget literals.
+- [ ] Preserve exact seeds or reject unsafe native widget literals explicitly before silent persistence/queueing; document supported exact input paths. Do not narrow the backend uint64 range or modify core.
+- [ ] Test direct widget values at 2**53-1, 2**53 and 2**53+1, genuine linked exact integers, API decimal-string uint64 maximum, modulo wraparound and fixed +100 reservation.
+- [ ] Verify actual standalone workflow save/reload and API prompt payload; acknowledge native host coercion limitations and do not claim exact UI entry where unsupported. Seek agreement before changing the approved public interface.
 
 ## Phase 2 — Remaining findings and regression coverage
 
@@ -59,7 +50,7 @@ Promoted literals appear as links internally and can overwrite the guarded inner
 
 [Finding](https://github.com/opalfruitai/ComfyUI-OpalFruit/pull/7#discussion_r5100525450), tests/test_mpc_frontend.mjs:150.
 
-- [ ] Add regression tests reproducing H-01/H-02 before the fix and passing after it; distinguish promoted host literals from real backend links.
+- [ ] Retire the two out-of-scope promotion-only TODO reproducers from the active test suite during remediation (their prior evidence remains in Git history and report). Add standalone H-02 regression tests reproducing the effective workflow-save/queue defect before the fix and passing after it; distinguish direct literals from genuine backend links.
 - [ ] Cover negative paths, missing selections, endpoint failures, refresh races and instance isolation.
 - [ ] Measure actual implementation modules (not excluded data URLs); minimum 90%, target 95%, statement/line and branch coverage reported separately. Use coverage.py for Python and native Node instrumentation or equivalent for JS; enforce minimum in CI where practical. Do not substitute trace estimates for certified branch coverage.
 - [ ] Run full existing Python and JS suites, syntax check, packaging and real-host integration checks where available. Preserve existing mappings and behaviour.
@@ -71,10 +62,10 @@ Review HEAD CI passed. Independent Python 3.12 and 3.13 each ran 61 tests (60 pa
 ## Phase 3 — Delivery and acceptance gates
 
 - [ ] Commit focused changes with Conventional Commit messages referencing OPA-31. Update implementation-report.md with finding-by-finding remediation, SHAs, actual test commands/results, coverage, decisions and limitations.
-- [ ] Push to existing PR #7, confirm CI, reply to each original finding with evidence and request focused independent re-review of all five. Do not self-certify closure.
+- [ ] Push to existing PR #7, confirm CI, reply to each original finding with evidence and request focused independent re-review of applicable findings and confirm the H-01 disposition without claiming it fixed. Do not self-certify closure.
 - [ ] Keep OPA-31 In Progress until review passes; then move to Validation.
-- [ ] Complete live lighting reference acceptance without GPU/model loading, including parent widgets, two subgraph instances, save/reload, exact seed paths, refresh/stale/error handling and external file cache invalidation.
-- [ ] Complete seven-module positive prompt subgraph, mixed modes, ordering, seed isolation, existing LoRA injection and Krea 2 generation.
+- [ ] Complete live lighting reference acceptance without GPU/model loading, including two independent standalone nodes, save/reload, exact seed paths, refresh/stale/error handling and external file cache invalidation.
+- [ ] Complete seven-module positive prompt chain directly on the main workflow canvas, mixed modes, ordering, seed isolation, existing LoRA injection and Krea 2 generation.
 - [ ] Record actual host/frontend versions and acceptance evidence. Merge/release only with approval; mark Done only after validation.
 
-This brief prepares remediation; no findings are resolved by this document. The immediate next action is the frontend feasibility proof for H-01, then H-02. Straightforward backend fixes may be developed independently without bypassing the frontend acceptance gate.
+Scope correction only: M-01 and L-01 were implemented in the earlier remediation and Windows CI passed; M-02 coverage gates passed but the suite must be reassessed for the corrected scope. No additional production fixes or acceptance results are claimed here. The next engineering action is standalone H-02 remediation, M-02 reassessment and independent re-review. Actual standalone and seven-node live acceptance remains required before merge/release.

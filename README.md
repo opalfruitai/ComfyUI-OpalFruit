@@ -33,7 +33,7 @@ The two YAML nodes work together as a prompt loop. The Image Contact Sheet is co
 
 ## Node: Modular Prompt Construction (OpalFruit)
 
-MPC builds a prompt by chaining small modules, each with the same `prompt_in` / `seed_in` inputs and `prompt_out` / `seed_out` outputs. Use seven instances for subject, wardrobe, action, environment, composition, lighting and aesthetic, in that order. No final assembler or external node pack is required.
+MPC builds a prompt by chaining small modules, each with the same `prompt_in` / `seed_in` inputs and `prompt_out` / `seed_out` outputs. Use seven standalone instances directly on the workflow canvas for subject, wardrobe, action, environment, composition, lighting and aesthetic, in that order. Each node exposes its own configuration controls. No subgraph or widget promotion is required. No final assembler or external node pack is required.
 
 ### Modes
 
@@ -82,9 +82,9 @@ Choose wildcard or preset, then library, category, subcategory and collection; i
 
 ### Seed precision and host validation
 
-**Known review blockers:** parent-subgraph mode/discovery callbacks and promoted seed precision are not validated or fixed. Native workflow save can persist rounded unsafe values, and promoted literals can bypass the standalone queue guard. Do not use unsafe UI literals or rely on promoted controls until the live diagnostic passes. See [lighting diagnostic](docs/engineering/OPA-31/lighting-diagnostic.md).
+**Known review blocker:** standalone native workflow save can persist rounded unsafe seed values. Do not use unsafe UI literals; exact direct save/queue handling remains under remediation. Subgraph widget promotion is not an MPC requirement. See [lighting diagnostic](docs/engineering/OPA-31/lighting-diagnostic.md).
 
-The backend supports the full unsigned 64-bit range (0 through 2⁶⁴−1). Native browser numeric widgets use JavaScript Numbers, so a direct unsafe integer is rejected by the extension's prompt-serialization guard rather than intentionally queued rounded. Use an exact linked backend INT for larger seeds; a direct API prompt can supply an exact decimal string for the host's INT conversion. ComfyUI 0.50.0 / pinned frontend 1.62.3 integration, promoted-widget behaviour and exact workflow serialization still require live-host acceptance testing; see the [OPA-31 implementation report](docs/engineering/OPA-31/implementation-report.md).
+The backend supports the full unsigned 64-bit range (0 through 2⁶⁴−1). Native browser numeric widgets use JavaScript Numbers, so a direct unsafe integer is rejected by the extension's prompt-serialization guard rather than intentionally queued rounded. Use an exact linked backend INT for larger seeds; a direct API prompt can supply an exact decimal string for the host's INT conversion. ComfyUI 0.50.0 / pinned frontend 1.62.3 standalone integration and exact workflow serialization still require live-host acceptance testing; see the [OPA-31 implementation report](docs/engineering/OPA-31/implementation-report.md).
 
 ## Node: YAML Expression Loader
 

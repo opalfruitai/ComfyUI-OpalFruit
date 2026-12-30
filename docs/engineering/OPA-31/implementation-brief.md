@@ -4,10 +4,11 @@
 
 Issue: https://linear.app/opalfruitai/issue/OPA-31
 Branch: `feature/opa-31-mpc-node`
-Contract approved: 2026-12-30
-Architecture: https://github.com/opalfruitai/knowledge/blob/eb873b4dd2a033a6274afb75150367481b8dbdfb/projects/comfyui-opalfruit/ComfyUI-OpalFruit%20%E2%80%94%20Modular%20Prompt%20Construction%20Architecture.md
+Contract approved: 2026-12-30 (standalone workflow scope clarified and approved on 2026-12-30)
+Architecture: https://github.com/opalfruitai/knowledge/blob/81067ce2869a0fd2eb5183a270832f78e2c1aec2/projects/comfyui-opalfruit/ComfyUI-OpalFruit%20%E2%80%94%20Modular%20Prompt%20Construction%20Architecture.md
+Original approved implementation brief: `fd67b8b07c9b732665bd9f26957420ee66d53a88` (superseded only on subgraph scope).
 
-Implement one generic self-contained read-only MPC node, with independently testable Python processing and frontend configuration. Seven instances compose subject, wardrobe, action, environment, composition, lighting and aesthetic in that order. No third-party runtime nodes or core modifications. Preserve existing nodes and consumers. OPA-30 remains Done; OPA-11 is not a dependency.
+Implement one generic self-contained read-only MPC node, with independently testable Python processing and frontend configuration. Seven instances compose subject, wardrobe, action, environment, composition, lighting and aesthetic in that order, connected directly on the main workflow canvas by STRING and INT. Each node exposes its own controls. The dedicated node supersedes the earlier per-paragraph subgraph concept; no parent subgraph, promoted widgets, shared per-definition state, final assembler or orchestration layer is required. No third-party runtime nodes or core modifications. Preserve existing nodes and consumers. OPA-30 remains Done; OPA-11 is not a dependency.
 
 ## Public interface
 
@@ -32,7 +33,7 @@ Runtime root: Path(folder_paths.get_user_directory()) / "of-prompt-library". Cur
 
 Layout: of-prompt-library/default/lighting/natural/daylight.txt or daylight.yaml. Development fixtures are in assets/of-prompt-library/default/lighting/natural/ (fixture PR #6). Production distribution is separately owned by opalfruitai/prompts; do not modify it.
 
-Sort directories and collections alphabetically; preserve authored entry order. Filter extensions by mode. Discover on creation/load, parent change, mode change and explicit Refresh. No background watcher. Missing root: informative message; no collections: empty selector. Stale file or ID: mark invalid, no silent substitution; renamed display name with same ID retains selection. Persist configuration in workflow; verify cascading widgets and parent subgraph propagation. Off/text remain usable without library.
+Sort directories and collections alphabetically; preserve authored entry order. Filter extensions by mode. Discover on creation/load, hierarchy selection change, mode change and explicit Refresh. No background watcher. Missing root: informative message; no collections: empty selector. Stale file or ID: mark invalid, no silent substitution; renamed display name with same ID retains selection. Persist configuration in workflow; verify independent standalone widgets, cascading changes, and save/reload across distinct node instances on the main canvas. Off/text remain usable without library.
 
 ## Determinism and seeds
 
@@ -40,7 +41,7 @@ Use local random.Random(seed_in).randrange(len(entries)) for wildcard selection;
 
 Native KSampler and KSamplerAdvanced declare unsigned 64-bit seed bounds in ComfyUI v0.50.0 nodes.py lines 1612 and 1641: https://github.com/Comfy-Org/ComfyUI/blob/v0.50.0/nodes.py#L1612
 
-Reject seeds outside 0..2**64-1. Every successful mode advances seed_out = (seed_in + 100) % (2**64). Reserve offsets 0..99; MVP uses offset 0 only. Off preserves downstream seed allocation; inserting/removing nodes shifts downstream seeds. Sampler seed independent. Wraparound is an MPC decision. Test frontend precision above JavaScript safe integer limit; do not claim full serialization support until verified.
+Reject seeds outside 0..2**64-1. Every successful mode advances seed_out = (seed_in + 100) % (2**64). Reserve offsets 0..99; MVP uses offset 0 only. Off preserves downstream seed allocation; inserting/removing nodes shifts downstream seeds. Sampler seed independent. Wraparound is an MPC decision. Test standalone frontend precision at 2**53-1, 2**53 and 2**53+1 at both workflow save/reload and effective API queue boundaries. Preserve exact seeds or explicitly reject unsafe native widget literals before silent persistence or queueing. Preserve genuine linked INT and decimal-string API paths for the full unsigned 64-bit backend range. Do not claim full serialization support until verified.
 
 ## Collection parsing
 
@@ -76,11 +77,11 @@ Inspect repository conventions, current registration, tests and CI before editin
 
 ## Manual integration acceptance
 
-First validate one lighting instance without GPU/model loading: registration/defaults, cascading choices, retained mode selections, refresh/stale choices, save/reload, parent subgraph widget propagation, seed precision/serialization, cache invalidation after external edits and meaningful errors. Then configure seven instances in positive prompt subgraph and validate ordering/formatting, independent seed reservations, mixed modes, existing LoRA trigger injection and successful Krea 2 generation. Record actual host/frontend versions and results. Frontend API and exact 64-bit widget serialization remain open validation tasks; do not silently narrow seed contract.
+First validate one lighting instance without GPU/model loading: registration/defaults, cascading choices, retained mode selections, refresh/stale choices, save/reload, independent configuration of two standalone nodes, seed precision/serialization, cache invalidation after external edits and meaningful errors. Then configure seven MPC instances directly on the main workflow canvas and validate ordering/formatting, independent seed reservations, mixed modes, existing LoRA trigger injection and successful Krea 2 generation. Record actual host/frontend versions and results. Frontend API and exact 64-bit widget serialization remain open validation tasks; do not silently narrow seed contract.
 
 ## Deferred scope
 
-External importers/plugins, production content distribution, image metadata persistence, model filtering, wildcard expansion and collection inheritance. No separate list selector requirement.
+External importers/plugins, production content distribution, image metadata persistence, model filtering, wildcard expansion and collection inheritance. No separate list selector requirement. Parent subgraphs and widget promotion are outside OPA-31 scope; no compatibility guarantee is made for them.
 
 ## Delivery
 
