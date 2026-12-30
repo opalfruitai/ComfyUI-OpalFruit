@@ -78,9 +78,11 @@ YAML files are UTF-8 (optional BOM), a nonempty list of entries with exactly thr
   prompt: Soft, diffused daylight beneath an overcast sky.
 ```
 
-Choose wildcard or preset, then library, category, subcategory and collection; in preset mode choose the preset. The node retains the independent TXT/YAML selections when switching modes and clears dependent selections when changing their parent. Refresh re-reads the inventory without replacing a stale choice. The backend rejects missing selections and malformed files when the active node is queued. No recursive/nested collections, symlinks or hidden dot-prefixed names are supported. File-backed output is invalidated when the active collection bytes change.
+Choose wildcard or preset, then library, category, subcategory and collection; in preset mode choose the preset. The node retains the independent TXT/YAML selections when switching modes and clears dependent selections when changing their parent. Refresh re-reads the inventory without replacing a stale choice. The backend rejects missing selections and malformed files when the active node is queued. No recursive/nested collections or symlinks are supported. Discovery excludes dot-prefixed names and files/directories with the native Windows hidden attribute. File-backed output is invalidated when the active collection bytes change.
 
 ### Seed precision and host validation
+
+**Known review blockers:** parent-subgraph mode/discovery callbacks and promoted seed precision are not validated or fixed. Native workflow save can persist rounded unsafe values, and promoted literals can bypass the standalone queue guard. Do not use unsafe UI literals or rely on promoted controls until the live diagnostic passes. See [lighting diagnostic](docs/engineering/OPA-31/lighting-diagnostic.md).
 
 The backend supports the full unsigned 64-bit range (0 through 2⁶⁴−1). Native browser numeric widgets use JavaScript Numbers, so a direct unsafe integer is rejected by the extension's prompt-serialization guard rather than intentionally queued rounded. Use an exact linked backend INT for larger seeds; a direct API prompt can supply an exact decimal string for the host's INT conversion. ComfyUI 0.50.0 / pinned frontend 1.62.3 integration, promoted-widget behaviour and exact workflow serialization still require live-host acceptance testing; see the [OPA-31 implementation report](docs/engineering/OPA-31/implementation-report.md).
 

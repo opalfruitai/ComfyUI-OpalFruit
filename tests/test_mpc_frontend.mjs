@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
 
 // Exercise the actual extension with the target API surface mocked.
@@ -8,10 +8,24 @@ let extension;
 let handler;
 globalThis.mpcTestApp = { registerExtension: value => { extension = value; } };
 globalThis.mpcTestApi = { fetchApi: url => handler(new URL(url, "http://localhost")) };
-const source = (await readFile(new URL("../web/mpc.js", import.meta.url), "utf8"))
-    .replace('import { app } from "../../scripts/app.js";', "const app = globalThis.mpcTestApp;")
-    .replace('import { api } from "../../scripts/api.js";', "const api = globalThis.mpcTestApi;");
-await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+// Redirect only the two host imports. Load the real file so V8 measures
+// the production module (the older data-URL approach was excluded).
+const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+        if (context.parentURL?.endsWith("/web/mpc.js")) {
+            if (specifier === "../../scripts/app.js")
+                return { url: "data:text/javascript,export const app=globalThis.mpcTestApp", shortCircuit: true };
+            if (specifier === "../../scripts/api.js")
+                return { url: "data:text/javascript,export const api=globalThis.mpcTestApi", shortCircuit: true };
+        }
+        return nextResolve(specifier, context);
+    },
+});
+try {
+    await import("../web/mpc.js");
+} finally {
+    hooks.deregister();
+}
 
 const initial = {
     prompt_in: "", seed_in: 0, mode: "off", manual_text: "", library: "default",
@@ -150,8 +164,107 @@ test("unsafe direct seed rejected, linked seed bypasses widget guard", async () 
     const seed = node.w("seed_in");
     seed.value = Number.MAX_SAFE_INTEGER;
     assert.equal(await seed.serializeValue(), Number.MAX_SAFE_INTEGER);
-    seed.value = 2 ** 53;
-    await assert.rejects(seed.serializeValue(), /cannot represent/);
+    for (const unsafe of [2 ** 53, 2 ** 53 + 1]) {
+        seed.value = unsafe;
+        await assert.rejects(seed.serializeValue(), /cannot represent/);
+    }
     node.inputs = [{ name: "seed_in", link: 42 }];
     assert.equal(await seed.serializeValue(), 2 ** 53);
+});
+
+test("empty inventories, endpoint errors and fallbacks retain current values", async () => {
+    const node = createNode();
+    handler = async () => response({ ...data("preset"), libraries: [], error: "Missing root" });
+    node.onConfigure({ mode: "preset", library: "", category: "", subcategory: "", preset_id: "" });
+    await tick();
+    assert.equal(node.w("Library status").value, "Missing root");
+    assert.equal(node.w("library").options.getOptionLabel(""), "(select)");
+    handler = async () => response({ ...data("preset"), libraries: [] });
+    node.w("Refresh").callback();
+    await tick();
+    assert.equal(node.w("Library status").value, "No libraries found");
+    handler = async () => response({ ...data("preset"), collections: [], presets: [] });
+    node.onConfigure({ library: "default", category: "lighting", subcategory: "natural" });
+    await tick();
+    assert.equal(node.w("Library status").value, "No collections found");
+    handler = async () => { throw new Error("offline"); };
+    node.w("Refresh").callback();
+    await tick();
+    assert.match(node.w("Library status").value, /offline/);
+    handler = async () => response({ ...data("preset"), presets: [{ id: "golden-hour" }] });
+    node.w("Refresh").callback();
+    await tick();
+    assert.equal(node.w("preset_id").options.getOptionLabel("golden-hour"), "golden-hour");
+});
+
+test("standalone instances remain isolated and stale failed requests are ignored", async () => {
+    const pending = [];
+    handler = url => new Promise((resolve, reject) => pending.push({ url, resolve, reject }));
+    const first = createNode(), second = createNode();
+    await tick();
+    first.change("mode", "wildcard");
+    second.change("mode", "preset");
+    first.change("mode", "off");
+    pending[1].resolve(response(data("preset")));
+    pending[0].reject(new Error("stale failure"));
+    await tick();
+    assert.equal(first.w("Library status").hidden, true);
+    assert.equal(second.w("Library status").hidden, true); // default library is valid; no selection required
+    assert.deepEqual(second.w("preset_collection").options.values, ["", "daylight.yaml"]);
+    assert.equal(first.w("preset_collection").value, "");
+    assert.equal(second.w("mode").value, "preset");
+});
+
+test("unrelated node definition and repeated installation are unchanged", async () => {
+    class Unrelated {}
+    extension.beforeRegisterNodeDef(Unrelated, { name: "SomethingElse" });
+    assert.equal(Unrelated.prototype.onNodeCreated, undefined);
+    const node = createNode();
+    const count = node.widgets.length;
+    node.onNodeCreated();
+    assert.equal(node.widgets.length, count);
+    await tick();
+});
+
+// These are source-shaped reproductions, NOT a live ComfyUI test.
+// Keep them visible as known failures until the host feasibility gate is met.
+test("H-01 promoted host mode should drive the per-instance discovery", {
+    todo: "Known failure: v1.62.3 host promotion does not write through to the interior"
+}, async () => {
+    let calls = 0;
+    handler = async () => { calls++; return response(data("wildcard")); };
+    const inner = createNode();
+    await tick();
+    // promotedInputWidget.ts:82–94 writes host store only.
+    const host = { mode: "off" };
+    host.mode = "wildcard";
+    await tick();
+    assert.equal(calls, 1, `host=${host.mode}, inner=${inner.w("mode").value}, hidden=${inner.w("library").hidden}`);
+});
+
+test("H-02 promoted unsafe literal should be rejected at effective queue boundary", {
+    todo: "Known failure: executionUtil resolves promoted host literal after inner serializer"
+}, async () => {
+    const inner = createNode();
+    inner.inputs = [{ name: "seed_in", link: 42 }];
+    const hostValue = Number("9007199254740993");
+    async function serializeEffectiveSeed() {
+        await inner.w("seed_in").serializeValue();
+        // ExecutableNodeDTO._hostWidgetInput + executionUtil resolved input override.
+        return hostValue;
+    }
+    await assert.rejects(serializeEffectiveSeed, /cannot represent/);
+});
+
+test("seed guard preserves an original widget serializer and ignores incomplete nodes", async () => {
+    const incomplete = new FakeNode();
+    incomplete.widgets = incomplete.widgets.filter(w => w.name !== "mode");
+    incomplete.onNodeCreated();
+    assert.equal(incomplete.w("Refresh"), undefined);
+    const node = new FakeNode();
+    node.w("seed_in").serializeValue = async () => 42;
+    delete node.inputs;
+    node.onNodeCreated();
+    assert.equal(await node.w("seed_in").serializeValue(), 42);
+    await tick();
 });

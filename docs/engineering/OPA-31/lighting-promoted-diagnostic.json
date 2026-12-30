@@ -1,0 +1,974 @@
+{
+  "id": "1c6c7152-d04d-4eab-a52a-ba8bde469814",
+  "revision": 0,
+  "last_node_id": 6,
+  "last_link_id": 4,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "bbce9c10-6589-4e0e-9104-594d58bdd206",
+      "pos": [
+        80,
+        80
+      ],
+      "size": [
+        350,
+        400
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "prompt_in",
+          "name": "prompt_in",
+          "type": "STRING",
+          "widget": {
+            "name": "prompt_in"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed_in",
+          "name": "seed_in",
+          "type": "INT",
+          "widget": {
+            "name": "seed_in"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "mode",
+          "name": "mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "manual_text",
+          "name": "manual_text",
+          "type": "STRING",
+          "widget": {
+            "name": "manual_text"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "library",
+          "name": "library",
+          "type": "COMBO",
+          "widget": {
+            "name": "library"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "category",
+          "name": "category",
+          "type": "COMBO",
+          "widget": {
+            "name": "category"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "subcategory",
+          "name": "subcategory",
+          "type": "COMBO",
+          "widget": {
+            "name": "subcategory"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "wildcard_collection",
+          "name": "wildcard_collection",
+          "type": "COMBO",
+          "widget": {
+            "name": "wildcard_collection"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "preset_collection",
+          "name": "preset_collection",
+          "type": "COMBO",
+          "widget": {
+            "name": "preset_collection"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "preset_id",
+          "name": "preset_id",
+          "type": "COMBO",
+          "widget": {
+            "name": "preset_id"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "prompt_out",
+          "name": "prompt_out",
+          "type": "STRING",
+          "links": [
+            1
+          ]
+        },
+        {
+          "localized_name": "seed_out",
+          "name": "seed_out",
+          "type": "INT",
+          "links": [
+            2
+          ]
+        }
+      ],
+      "properties": {
+        "proxyWidgets": [
+          [
+            "10",
+            "prompt_in"
+          ],
+          [
+            "10",
+            "seed_in"
+          ],
+          [
+            "10",
+            "mode"
+          ],
+          [
+            "10",
+            "manual_text"
+          ],
+          [
+            "10",
+            "library"
+          ],
+          [
+            "10",
+            "category"
+          ],
+          [
+            "10",
+            "subcategory"
+          ],
+          [
+            "10",
+            "wildcard_collection"
+          ],
+          [
+            "10",
+            "preset_collection"
+          ],
+          [
+            "10",
+            "preset_id"
+          ]
+        ]
+      },
+      "widgets_values": [
+        "Lighting A",
+        0,
+        "off",
+        "",
+        "default",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "id": 2,
+      "type": "bbce9c10-6589-4e0e-9104-594d58bdd206",
+      "pos": [
+        80,
+        620
+      ],
+      "size": [
+        350,
+        400
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "prompt_in",
+          "name": "prompt_in",
+          "type": "STRING",
+          "widget": {
+            "name": "prompt_in"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "seed_in",
+          "name": "seed_in",
+          "type": "INT",
+          "widget": {
+            "name": "seed_in"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "mode",
+          "name": "mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "manual_text",
+          "name": "manual_text",
+          "type": "STRING",
+          "widget": {
+            "name": "manual_text"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "library",
+          "name": "library",
+          "type": "COMBO",
+          "widget": {
+            "name": "library"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "category",
+          "name": "category",
+          "type": "COMBO",
+          "widget": {
+            "name": "category"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "subcategory",
+          "name": "subcategory",
+          "type": "COMBO",
+          "widget": {
+            "name": "subcategory"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "wildcard_collection",
+          "name": "wildcard_collection",
+          "type": "COMBO",
+          "widget": {
+            "name": "wildcard_collection"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "preset_collection",
+          "name": "preset_collection",
+          "type": "COMBO",
+          "widget": {
+            "name": "preset_collection"
+          },
+          "link": null
+        },
+        {
+          "localized_name": "preset_id",
+          "name": "preset_id",
+          "type": "COMBO",
+          "widget": {
+            "name": "preset_id"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "prompt_out",
+          "name": "prompt_out",
+          "type": "STRING",
+          "links": [
+            3
+          ]
+        },
+        {
+          "localized_name": "seed_out",
+          "name": "seed_out",
+          "type": "INT",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "properties": {
+        "proxyWidgets": [
+          [
+            "10",
+            "prompt_in"
+          ],
+          [
+            "10",
+            "seed_in"
+          ],
+          [
+            "10",
+            "mode"
+          ],
+          [
+            "10",
+            "manual_text"
+          ],
+          [
+            "10",
+            "library"
+          ],
+          [
+            "10",
+            "category"
+          ],
+          [
+            "10",
+            "subcategory"
+          ],
+          [
+            "10",
+            "wildcard_collection"
+          ],
+          [
+            "10",
+            "preset_collection"
+          ],
+          [
+            "10",
+            "preset_id"
+          ]
+        ]
+      },
+      "widgets_values": [
+        "Lighting B",
+        37,
+        "off",
+        "",
+        "default",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "id": 3,
+      "type": "PreviewAny",
+      "pos": [
+        490,
+        80
+      ],
+      "size": [
+        440,
+        125
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "source",
+          "name": "source",
+          "type": "*",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "STRING",
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 4,
+      "type": "PreviewAny",
+      "pos": [
+        490,
+        260
+      ],
+      "size": [
+        440,
+        125
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "source",
+          "name": "source",
+          "type": "*",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "STRING",
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 5,
+      "type": "PreviewAny",
+      "pos": [
+        490,
+        620
+      ],
+      "size": [
+        440,
+        125
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "source",
+          "name": "source",
+          "type": "*",
+          "link": 3
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "STRING",
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 6,
+      "type": "PreviewAny",
+      "pos": [
+        490,
+        800
+      ],
+      "size": [
+        440,
+        125
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "source",
+          "name": "source",
+          "type": "*",
+          "link": 4
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "STRING",
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PreviewAny"
+      },
+      "widgets_values": []
+    }
+  ],
+  "links": [
+    [
+      1,
+      1,
+      0,
+      3,
+      0,
+      "STRING"
+    ],
+    [
+      2,
+      1,
+      1,
+      4,
+      0,
+      "INT"
+    ],
+    [
+      3,
+      2,
+      0,
+      5,
+      0,
+      "STRING"
+    ],
+    [
+      4,
+      2,
+      1,
+      6,
+      0,
+      "INT"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {},
+  "version": 0.4,
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "bbce9c10-6589-4e0e-9104-594d58bdd206",
+        "version": 1,
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 10,
+          "lastLinkId": 12,
+          "lastRerouteId": 0
+        },
+        "revision": 0,
+        "config": {},
+        "name": "MPC Lighting Diagnostic",
+        "inputNode": {
+          "id": -10,
+          "bounding": [
+            100,
+            75,
+            190,
+            240
+          ]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [
+            820,
+            130,
+            160,
+            90
+          ]
+        },
+        "inputs": [
+          {
+            "id": "7d582162-a8f9-498f-aee9-0d095ca99527",
+            "name": "prompt_in",
+            "type": "STRING",
+            "linkIds": [
+              1
+            ],
+            "pos": [
+              270,
+              100
+            ]
+          },
+          {
+            "id": "46e2c95d-f8ff-4ed4-8c9b-502d14f47239",
+            "name": "seed_in",
+            "type": "INT",
+            "linkIds": [
+              2
+            ],
+            "pos": [
+              270,
+              120
+            ]
+          },
+          {
+            "id": "1085009a-c1fa-46d1-8d9b-01102190d245",
+            "name": "mode",
+            "type": "COMBO",
+            "linkIds": [
+              3
+            ],
+            "pos": [
+              270,
+              140
+            ]
+          },
+          {
+            "id": "6f22ac5b-b083-4483-bdd8-0ab8eab44e05",
+            "name": "manual_text",
+            "type": "STRING",
+            "linkIds": [
+              4
+            ],
+            "pos": [
+              270,
+              160
+            ]
+          },
+          {
+            "id": "a7b41939-a84d-461b-a33c-6c4336bef3e3",
+            "name": "library",
+            "type": "COMBO",
+            "linkIds": [
+              5
+            ],
+            "pos": [
+              270,
+              180
+            ]
+          },
+          {
+            "id": "ce065e0c-36e8-4a99-baad-3215c5a3ee96",
+            "name": "category",
+            "type": "COMBO",
+            "linkIds": [
+              6
+            ],
+            "pos": [
+              270,
+              200
+            ]
+          },
+          {
+            "id": "b638efa1-b026-49b4-a891-f838ae1b9ea9",
+            "name": "subcategory",
+            "type": "COMBO",
+            "linkIds": [
+              7
+            ],
+            "pos": [
+              270,
+              220
+            ]
+          },
+          {
+            "id": "87f968b6-27f3-42c5-80ed-671bf4c1da4d",
+            "name": "wildcard_collection",
+            "type": "COMBO",
+            "linkIds": [
+              8
+            ],
+            "pos": [
+              270,
+              240
+            ]
+          },
+          {
+            "id": "eb18997b-7376-4df5-9e21-da3032c90d0d",
+            "name": "preset_collection",
+            "type": "COMBO",
+            "linkIds": [
+              9
+            ],
+            "pos": [
+              270,
+              260
+            ]
+          },
+          {
+            "id": "ebc1088d-f4ef-48c6-85b1-1320f2a9dd84",
+            "name": "preset_id",
+            "type": "COMBO",
+            "linkIds": [
+              10
+            ],
+            "pos": [
+              270,
+              280
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "id": "18a63bfc-66bb-458b-bfe8-f250991b7e55",
+            "name": "prompt_out",
+            "type": "STRING",
+            "linkIds": [
+              11
+            ],
+            "pos": [
+              850,
+              150
+            ]
+          },
+          {
+            "id": "d9637ffc-59a4-4411-b320-709afba6066a",
+            "name": "seed_out",
+            "type": "INT",
+            "linkIds": [
+              12
+            ],
+            "pos": [
+              850,
+              170
+            ]
+          }
+        ],
+        "widgets": [],
+        "nodes": [
+          {
+            "id": 10,
+            "type": "OpalFruitModularPromptConstruction",
+            "pos": [
+              400,
+              100
+            ],
+            "size": [
+              330,
+              380
+            ],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "inputs": [
+              {
+                "localized_name": "prompt_in",
+                "name": "prompt_in",
+                "type": "STRING",
+                "widget": {
+                  "name": "prompt_in"
+                },
+                "link": 1
+              },
+              {
+                "localized_name": "seed_in",
+                "name": "seed_in",
+                "type": "INT",
+                "widget": {
+                  "name": "seed_in"
+                },
+                "link": 2
+              },
+              {
+                "localized_name": "mode",
+                "name": "mode",
+                "type": "COMBO",
+                "widget": {
+                  "name": "mode"
+                },
+                "link": 3
+              },
+              {
+                "localized_name": "manual_text",
+                "name": "manual_text",
+                "type": "STRING",
+                "widget": {
+                  "name": "manual_text"
+                },
+                "link": 4
+              },
+              {
+                "localized_name": "library",
+                "name": "library",
+                "type": "COMBO",
+                "widget": {
+                  "name": "library"
+                },
+                "link": 5
+              },
+              {
+                "localized_name": "category",
+                "name": "category",
+                "type": "COMBO",
+                "widget": {
+                  "name": "category"
+                },
+                "link": 6
+              },
+              {
+                "localized_name": "subcategory",
+                "name": "subcategory",
+                "type": "COMBO",
+                "widget": {
+                  "name": "subcategory"
+                },
+                "link": 7
+              },
+              {
+                "localized_name": "wildcard_collection",
+                "name": "wildcard_collection",
+                "type": "COMBO",
+                "widget": {
+                  "name": "wildcard_collection"
+                },
+                "link": 8
+              },
+              {
+                "localized_name": "preset_collection",
+                "name": "preset_collection",
+                "type": "COMBO",
+                "widget": {
+                  "name": "preset_collection"
+                },
+                "link": 9
+              },
+              {
+                "localized_name": "preset_id",
+                "name": "preset_id",
+                "type": "COMBO",
+                "widget": {
+                  "name": "preset_id"
+                },
+                "link": 10
+              }
+            ],
+            "outputs": [
+              {
+                "localized_name": "prompt_out",
+                "name": "prompt_out",
+                "type": "STRING",
+                "links": [
+                  11
+                ]
+              },
+              {
+                "localized_name": "seed_out",
+                "name": "seed_out",
+                "type": "INT",
+                "links": [
+                  12
+                ]
+              }
+            ],
+            "properties": {
+              "Node name for S&R": "OpalFruitModularPromptConstruction"
+            },
+            "widgets_values": [
+              "Lighting reference",
+              0,
+              "off",
+              "",
+              "default",
+              "",
+              "",
+              "",
+              "",
+              ""
+            ]
+          }
+        ],
+        "groups": [],
+        "links": [
+          {
+            "id": 1,
+            "origin_id": -10,
+            "origin_slot": 0,
+            "target_id": 10,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 2,
+            "origin_id": -10,
+            "origin_slot": 1,
+            "target_id": 10,
+            "target_slot": 1,
+            "type": "INT"
+          },
+          {
+            "id": 3,
+            "origin_id": -10,
+            "origin_slot": 2,
+            "target_id": 10,
+            "target_slot": 2,
+            "type": "COMBO"
+          },
+          {
+            "id": 4,
+            "origin_id": -10,
+            "origin_slot": 3,
+            "target_id": 10,
+            "target_slot": 3,
+            "type": "STRING"
+          },
+          {
+            "id": 5,
+            "origin_id": -10,
+            "origin_slot": 4,
+            "target_id": 10,
+            "target_slot": 4,
+            "type": "COMBO"
+          },
+          {
+            "id": 6,
+            "origin_id": -10,
+            "origin_slot": 5,
+            "target_id": 10,
+            "target_slot": 5,
+            "type": "COMBO"
+          },
+          {
+            "id": 7,
+            "origin_id": -10,
+            "origin_slot": 6,
+            "target_id": 10,
+            "target_slot": 6,
+            "type": "COMBO"
+          },
+          {
+            "id": 8,
+            "origin_id": -10,
+            "origin_slot": 7,
+            "target_id": 10,
+            "target_slot": 7,
+            "type": "COMBO"
+          },
+          {
+            "id": 9,
+            "origin_id": -10,
+            "origin_slot": 8,
+            "target_id": 10,
+            "target_slot": 8,
+            "type": "COMBO"
+          },
+          {
+            "id": 10,
+            "origin_id": -10,
+            "origin_slot": 9,
+            "target_id": 10,
+            "target_slot": 9,
+            "type": "COMBO"
+          },
+          {
+            "id": 11,
+            "origin_id": 10,
+            "origin_slot": 0,
+            "target_id": -20,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 12,
+            "origin_id": 10,
+            "origin_slot": 1,
+            "target_id": -20,
+            "target_slot": 1,
+            "type": "INT"
+          }
+        ],
+        "extra": {}
+      }
+    ]
+  }
+}

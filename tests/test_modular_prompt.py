@@ -3,6 +3,8 @@ import math
 from pathlib import Path
 import random
 import shutil
+import stat
+import subprocess
 import sys
 import tempfile
 import types
@@ -97,6 +99,49 @@ class MPCTests(unittest.TestCase):
                 mpc.parse_collection(raw.encode(), "preset", "test")
         with self.assertRaises(ValueError):
             mpc.parse_collection(b"hi", "off", "test")
+
+    def test_deep_yaml_is_actionable_and_recoverable(self):
+        original = self.yaml.read_bytes()
+        self.yaml.write_bytes(("- id: deep\n  name: Deep\n  prompt: " + "[" * 500 + "x" + "]" * 500).encode())
+        with self.assertRaisesRegex(ValueError, r"daylight\.yaml.*nesting is too deep"):
+            self.run_mode("preset")
+        data = mpc.discover(self.root, "preset", "default", "lighting", "natural", "daylight.yaml")
+        self.assertIn("nesting is too deep", data["error"])
+        self.assertEqual(data["presets"], [])
+        self.yaml.write_bytes(original)
+        self.assertTrue(self.run_mode("preset")[0])
+
+    def test_hidden_attributes_discovery(self):
+        hidden_dir = self.root / "hidden-library"
+        hidden_file = self.directory / "hidden.txt"
+        hidden_dir.mkdir()
+        hidden_file.write_text("hidden")
+        original_stat = Path.stat
+
+        def fake_stat(path, *args, **kwargs):
+            result = original_stat(path, *args, **kwargs)
+            if path in (hidden_dir, hidden_file):
+                return types.SimpleNamespace(st_file_attributes=stat.FILE_ATTRIBUTE_HIDDEN,
+                                             st_mode=result.st_mode)
+            return result
+
+        with patch.object(Path, "stat", fake_stat):
+            data = mpc.discover(self.root, "wildcard", "default", "lighting", "natural")
+        self.assertEqual(data["libraries"], ["default"])
+        self.assertEqual(data["collections"], ["daylight.txt"])
+
+    @unittest.skipUnless(sys.platform == "win32", "native Windows hidden attributes")
+    def test_native_windows_hidden_attributes(self):
+        hidden_dir = self.root / "hidden-library"
+        hidden_file = self.directory / "hidden.txt"
+        hidden_dir.mkdir()
+        hidden_file.write_text("hidden")
+        for path in (hidden_dir, hidden_file):
+            subprocess.run(["attrib", "+h", str(path)], check=True)
+            self.addCleanup(subprocess.run, ["attrib", "-h", str(path)], check=True)
+        data = mpc.discover(self.root, "wildcard", "default", "lighting", "natural")
+        self.assertEqual(data["libraries"], ["default"])
+        self.assertEqual(data["collections"], ["daylight.txt"])
 
     def test_off_and_text_no_files(self):
         with patch.object(mpc, "library_root", side_effect=AssertionError("unexpected file access")):

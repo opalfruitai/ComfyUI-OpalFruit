@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 import random
 import re
+import stat
 
 import yaml
 
@@ -57,6 +58,13 @@ def _children(root, parts=(), extension=None):
         except ValueError:
             continue
         if _is_link(child):
+            continue
+        try:
+            attributes = getattr(child.stat(), "st_file_attributes", 0)
+        except FileNotFoundError:
+            # A collection may disappear while the directory is being read.
+            continue
+        if attributes & stat.FILE_ATTRIBUTE_HIDDEN:
             continue
         if extension is None:
             eligible = child.is_dir()
@@ -127,6 +135,8 @@ def parse_collection(data, mode, label):
             ids.add(identifier)
             names.add(name)
         return entries
+    except RecursionError as exc:
+        raise ValueError(f"MPC collection {label!r}: YAML nesting is too deep; expected a flat preset list.") from exc
     except (UnicodeError, ValueError, yaml.YAMLError) as exc:
         raise ValueError(f"MPC collection {label!r}: {exc}") from exc
 
