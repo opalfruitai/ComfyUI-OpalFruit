@@ -82,9 +82,11 @@ Choose wildcard or preset, then library, category, subcategory and collection; i
 
 ### Seed precision and host validation
 
-**Known review blocker:** standalone native workflow save can persist rounded unsafe seed values. Do not use unsafe UI literals; exact direct save/queue handling remains under remediation. Subgraph widget promotion is not an MPC requirement. See [lighting diagnostic](docs/engineering/OPA-31/lighting-diagnostic.md).
+The backend supports the full unsigned 64-bit range (0 through 2⁶⁴−1). Native browser numeric widgets use JavaScript Numbers; use a direct seed of **0 through 9,007,199,254,740,991** (2⁵³−1). The extension now rejects unsafe numeric literals at workflow serialization and API prompt serialization rather than saving or queueing rounded values. It deliberately does not clamp the widget or narrow the backend seed range.
 
-The backend supports the full unsigned 64-bit range (0 through 2⁶⁴−1). Native browser numeric widgets use JavaScript Numbers, so a direct unsafe integer is rejected by the extension's prompt-serialization guard rather than intentionally queued rounded. Use an exact linked backend INT for larger seeds; a direct API prompt can supply an exact decimal string for the host's INT conversion. ComfyUI 0.50.0 / pinned frontend 1.62.3 standalone integration and exact workflow serialization still require live-host acceptance testing; see the [OPA-31 implementation report](docs/engineering/OPA-31/implementation-report.md).
+For larger values, keep the native widget at a safe fallback (e.g. 0) and connect an exact backend INT output. A direct API prompt can supply an exact decimal string for the host's INT conversion. A linked node's dormant widget is still persisted; if it contains an unsafe value, disconnect, correct the fallback, and reconnect. An unresolved/virtual link is not automatically exempt. If a previously saved workflow contains an unsafe numeric literal, its original digits cannot be recovered from a rounded Number; correct a copy of the workflow JSON to a safe seed or use an exact backend link.
+
+The save guard also runs on host graph snapshots, not just explicit Save. Actual error display, correction/recovery, save/reload and queue behaviour in ComfyUI v0.50.0 / pinned frontend v1.62.3 still require live-host acceptance. The guard is source-verified and tested with a mocked host, not a claim of live compatibility. Subgraph widget promotion is outside MPC scope. See [lighting diagnostic](docs/engineering/OPA-31/lighting-diagnostic.md) and [implementation report](docs/engineering/OPA-31/implementation-report.md).
 
 ## Node: YAML Expression Loader
 

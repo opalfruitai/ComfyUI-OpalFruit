@@ -127,17 +127,47 @@ function install(node) {
         };
     }
 
-    // The host's native INT widget is a JavaScript Number. Do not silently
-    // queue rounded literals. Linked INTs are resolved by Python and retain
-    // the full uint64 contract; the direct API may send exact decimal strings.
+    // Native numeric widgets have already converted input to a JS Number.
+    // Reject even representable integers above MAX_SAFE_INTEGER: an adjacent
+    // literal may have been rounded to the same Number. Never clamp the
+    // widget or narrow the exact Python uint64 contract.
     const seed = widgets.seed_in;
-    const oldSerialize = seed.serializeValue;
-    seed.serializeValue = async function (...args) {
-        const linked = node.inputs?.some(input => input.name === "seed_in" && input.link != null);
-        const v = oldSerialize ? await oldSerialize.apply(this, args) : this.value;
-        if (!linked && !Number.isSafeInteger(v)) {
-            throw new Error("MPC seed widget cannot represent this integer exactly. Use a linked INT or an exact API seed.");
+    function requireSafeSeed(v) {
+        if (!Number.isSafeInteger(v) || v < 0) {
+            throw new Error("MPC seed widget cannot represent this integer exactly. Enter a nonnegative integer up to 9007199254740991; for larger seeds, reset the widget to a safe value and link a backend INT, or use an exact decimal-string API seed.");
         }
+    }
+
+    // v1.62.3 LGraphNode.serializeFromStoreState copies raw widget values
+    // into both representations before onSerialize, independently of
+    // serializeValue. Validate the actual persisted values after any prior
+    // hook. Even a linked node can persist an unsafe dormant fallback.
+    const oldWorkflowSerialize = node.onSerialize;
+    node.onSerialize = function (data) {
+        const result = oldWorkflowSerialize?.call(this, data);
+        const named = data.widgets_values_named;
+        if (named && Object.hasOwn(named, "seed_in")) requireSafeSeed(named.seed_in);
+        const index = this.widgets.filter(w => w.serialize !== false)
+            .findIndex(w => w.name === "seed_in");
+        const positional = data.widgets_values;
+        if (positional && index >= 0 && index < positional.length) {
+            requireSafeSeed(positional[index]);
+        }
+        return result;
+    };
+
+    // executionUtil passes an ExecutableNodeDTO to the widget serializer
+    // before resolving input links. A raw link ID is not proof of an exact
+    // server-side connection (e.g. a virtual primitive or dangling link).
+    const oldSerialize = seed.serializeValue;
+    seed.serializeValue = async function (dto, ...args) {
+        const v = oldSerialize ? await oldSerialize.call(this, dto, ...args) : this.value;
+        const slot = dto?.inputs?.findIndex(input => input.name === "seed_in") ?? -1;
+        const resolved = slot >= 0 ? dto.resolveInput?.(slot) : undefined;
+        if (resolved?.widgetInfo) requireSafeSeed(resolved.widgetInfo.value);
+        else if (!resolved) requireSafeSeed(v);
+        // A resolved backend connection is later serialized as a link,
+        // not this dormant widget value. Python retains the full uint64.
         return v;
     };
 

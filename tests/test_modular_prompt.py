@@ -183,6 +183,23 @@ class MPCTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unknown MPC mode"):
             self.run_mode("unknown")
 
+    def test_exact_decimal_seed_after_host_conversion_and_link_chain(self):
+        # ComfyUI v0.50.0 execution.py:1116-1118 converts INT inputs with
+        # int(val). Model that conversion here; the real API is not running
+        # in unit tests. Pass the exact returned Python integer, as a backend
+        # link would, into the next node without crossing JavaScript.
+        node = mpc.ModularPromptConstruction()
+        for decimal, first_seed, second_seed in (
+            ("9007199254740991", 9007199254741091, 9007199254741191),
+            ("9007199254740993", 9007199254741093, 9007199254741193),
+            ("18446744073709551615", 99, 199),
+        ):
+            with self.subTest(decimal=decimal):
+                prompt, seed = node.construct(prompt_in="exact seed", seed_in=int(decimal), mode="off")
+                self.assertEqual((prompt, seed), ("exact seed", first_seed))
+                result = node.construct(prompt_in=prompt, seed_in=seed, mode="text", manual_text="linked seed")
+                self.assertEqual(result, ("exact seed\n\nlinked seed", second_seed))
+
     def test_paths(self):
         for bad in ("", ".", "..", "../outside.txt", "/tmp/a.txt", "C:\\a.txt",
                     "C:a.txt", "nested/a.txt", ".hidden.txt", "a.txt ", "a.txt.", "a\0.txt",

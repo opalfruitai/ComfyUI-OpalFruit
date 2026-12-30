@@ -49,6 +49,18 @@ class FakeNode {
     onConfigure(values) {
         for (const [name, value] of Object.entries(values)) this.w(name).value = value;
     }
+    // Mirrors v1.62.3 LGraphNode.serializeWidgetValues / onSerialize:
+    // both positional and named values are copied before the hook, independently
+    // of the API widget serializer. Graph persistence invokes this synchronously.
+    serialize() {
+        const persisted = this.widgets.filter(w => w.serialize !== false);
+        const data = {
+            widgets_values: persisted.map(w => w.value ?? null),
+            widgets_values_named: Object.fromEntries(persisted.map(w => [w.name, w.value ?? null])),
+        };
+        this.onSerialize?.(data);
+        return data;
+    }
     w(name) { return this.widgets.find(w => w.name === name); }
     change(name, value) {
         const w = this.w(name);
@@ -159,17 +171,101 @@ test("out-of-order responses cannot overwrite latest choices", async () => {
     assert.equal(node.w("Library status").hidden, true);
 });
 
-test("unsafe direct seed rejected, linked seed bypasses widget guard", async () => {
+// v1.62.3 executionUtil graphToPrompt saves the workflow first, then
+// invokes the widget serializer with the ExecutableNodeDTO, then overrides
+// inputs with resolved values/links. This is a source-shaped boundary model,
+// not a claimed live ComfyUI session.
+async function queueSeed(node, resolved) {
+    const workflow = node.serialize();
+    const dto = {
+        inputs: node.inputs.map(input => ({ name: input.name, linkId: input.link })),
+        resolveInput: () => resolved,
+    };
+    const literal = await node.w("seed_in").serializeValue(dto, 1);
+    const effective = resolved
+        ? resolved.widgetInfo ? resolved.widgetInfo.value : [resolved.origin_id, resolved.origin_slot]
+        : literal;
+    return { workflow, seed: effective };
+}
+
+test("standalone save/reload and effective queue preserve safe seed and reject rounded literals", async () => {
     const node = createNode();
     const seed = node.w("seed_in");
     seed.value = Number.MAX_SAFE_INTEGER;
-    assert.equal(await seed.serializeValue(), Number.MAX_SAFE_INTEGER);
-    for (const unsafe of [2 ** 53, 2 ** 53 + 1]) {
+    const result = await queueSeed(node);
+    const saved = JSON.parse(JSON.stringify(result.workflow));
+    assert.equal(saved.widgets_values[1], Number.MAX_SAFE_INTEGER);
+    assert.equal(saved.widgets_values_named.seed_in, Number.MAX_SAFE_INTEGER);
+    assert.equal(result.seed, Number.MAX_SAFE_INTEGER);
+    const restored = createNode();
+    restored.onConfigure(saved.widgets_values_named);
+    assert.equal((await queueSeed(restored)).seed, Number.MAX_SAFE_INTEGER);
+    // Above the safe integer boundary the native Number may already have rounded.
+    assert.equal(Number("9007199254740993"), 2 ** 53);
+    for (const unsafe of [2 ** 53, Number("9007199254740993"), -1, 1.5, NaN, Infinity, "5"]) {
         seed.value = unsafe;
-        await assert.rejects(seed.serializeValue(), /cannot represent/);
+        assert.throws(() => node.serialize(), /MPC seed widget/);
+        await assert.rejects(queueSeed(node), /MPC seed widget/);
+        await assert.rejects(seed.serializeValue(), /MPC seed widget/);
     }
+    seed.value = 0;
+    assert.equal((await queueSeed(node)).seed, 0); // correction is recoverable
+    await tick();
+});
+
+test("genuine backend link keeps exact server INT path, unresolved virtual link does not bypass guard", async () => {
+    const node = createNode();
+    const seed = node.w("seed_in");
     node.inputs = [{ name: "seed_in", link: 42 }];
-    assert.equal(await seed.serializeValue(), 2 ** 53);
+    const link = { origin_id: "17", origin_slot: 1 };
+    seed.value = 0;
+    assert.deepEqual((await queueSeed(node, link)).seed, ["17", 1]);
+    assert.equal(node.serialize().widgets_values_named.seed_in, 0);
+    // An invalid dormant literal is still persisted by the host even when linked.
+    seed.value = 2 ** 53;
+    assert.throws(() => node.serialize(), /MPC seed widget/);
+    await assert.rejects(queueSeed(node, link), /MPC seed widget/);
+    // Exercise the API serializer itself independent of graph-save preflight.
+    await assert.rejects(seed.serializeValue({ inputs: [{ name: "seed_in", linkId: 42 }],
+        resolveInput: () => undefined }, 1), /MPC seed widget/);
+    await assert.rejects(seed.serializeValue(), /MPC seed widget/);
+    seed.value = 0;
+    // A resolved literal must itself be checked, even though a link exists.
+    await assert.rejects(queueSeed(node, { widgetInfo: { value: 2 ** 53 } }), /MPC seed widget/);
+    assert.equal((await queueSeed(node, { widgetInfo: { value: 42 } })).seed, 42);
+    seed.serialize = false;
+    seed.value = 2 ** 53;
+    assert.deepEqual((await queueSeed(node, link)).seed, ["17", 1]);
+    await assert.rejects(queueSeed(node), /MPC seed widget/);
+    await tick();
+});
+
+test("workflow serialization checks both persisted representations after existing hook", async () => {
+    for (const field of ["widgets_values", "widgets_values_named"]) {
+        const node = new FakeNode();
+        node.onSerialize = function (data) {
+            assert.equal(this, node);
+            data.properties = { existing: true };
+            if (field === "widgets_values") data.widgets_values[1] = 2 ** 53;
+            else data.widgets_values_named.seed_in = 2 ** 53;
+        };
+        node.onNodeCreated();
+        assert.throws(() => node.serialize(), /MPC seed widget/);
+    }
+    const node = new FakeNode();
+    node.onSerialize = data => { data.properties = { existing: true }; };
+    node.onNodeCreated();
+    assert.deepEqual(node.serialize().properties, { existing: true });
+    // Non-persisted linked widget has no dormant literal to validate.
+    node.w("seed_in").serialize = false;
+    node.w("seed_in").value = 2 ** 53;
+    assert.equal(Object.hasOwn(node.serialize().widgets_values_named, "seed_in"), false);
+    // Compatibility with serialized records that contain just one form.
+    const legacy = createNode();
+    assert.throws(() => legacy.onSerialize({ widgets_values: ["", 2 ** 53] }), /MPC seed widget/);
+    assert.throws(() => legacy.onSerialize({ widgets_values_named: { seed_in: 2 ** 53 } }), /MPC seed widget/);
+    assert.doesNotThrow(() => legacy.onSerialize({}));
+    await tick();
 });
 
 test("empty inventories, endpoint errors and fallbacks retain current values", async () => {
@@ -226,36 +322,6 @@ test("unrelated node definition and repeated installation are unchanged", async 
     await tick();
 });
 
-// These are source-shaped reproductions, NOT a live ComfyUI test.
-// Keep them visible as known failures until the host feasibility gate is met.
-test("H-01 promoted host mode should drive the per-instance discovery", {
-    todo: "Known failure: v1.62.3 host promotion does not write through to the interior"
-}, async () => {
-    let calls = 0;
-    handler = async () => { calls++; return response(data("wildcard")); };
-    const inner = createNode();
-    await tick();
-    // promotedInputWidget.ts:82–94 writes host store only.
-    const host = { mode: "off" };
-    host.mode = "wildcard";
-    await tick();
-    assert.equal(calls, 1, `host=${host.mode}, inner=${inner.w("mode").value}, hidden=${inner.w("library").hidden}`);
-});
-
-test("H-02 promoted unsafe literal should be rejected at effective queue boundary", {
-    todo: "Known failure: executionUtil resolves promoted host literal after inner serializer"
-}, async () => {
-    const inner = createNode();
-    inner.inputs = [{ name: "seed_in", link: 42 }];
-    const hostValue = Number("9007199254740993");
-    async function serializeEffectiveSeed() {
-        await inner.w("seed_in").serializeValue();
-        // ExecutableNodeDTO._hostWidgetInput + executionUtil resolved input override.
-        return hostValue;
-    }
-    await assert.rejects(serializeEffectiveSeed, /cannot represent/);
-});
-
 test("seed guard preserves an original widget serializer and ignores incomplete nodes", async () => {
     const incomplete = new FakeNode();
     incomplete.widgets = incomplete.widgets.filter(w => w.name !== "mode");
@@ -266,5 +332,9 @@ test("seed guard preserves an original widget serializer and ignores incomplete 
     delete node.inputs;
     node.onNodeCreated();
     assert.equal(await node.w("seed_in").serializeValue(), 42);
+    const unsafe = new FakeNode();
+    unsafe.w("seed_in").serializeValue = async () => 2 ** 53;
+    unsafe.onNodeCreated();
+    await assert.rejects(queueSeed(unsafe), /MPC seed widget/);
     await tick();
 });
