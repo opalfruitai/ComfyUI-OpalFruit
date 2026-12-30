@@ -99,3 +99,7 @@ Existing node registration and regression tests pass as part of the full suite; 
 - Native Windows CI and updated Linux CI results must be checked for the pushed revision. 
 - Run the lighting host procedure, establish the supported per-instance configuration mechanism and effective seed serialization guard, remediate H-01/H-02, turn the reproduction tests into passing regressions, and obtain independent re-review of all findings.
 - Only after review passes, move OPA-31 to Validation. Complete actual lighting reference, seven-module positive prompt and Krea 2 generation tests, recording real versions and evidence. No merge/release or issue closure in this pass.
+
+### Remote CI verification
+
+[CI run 15](https://github.com/opalfruitai/ComfyUI-OpalFruit/actions/runs/52795419236) completed successfully against `6cb7aaadae9aae9c11c38ee7aabea2ff7ca889c0`. Both Linux Python/Node coverage gates and the Windows MPC filesystem job passed. Windows log explicitly shows `test_native_windows_hidden_attributes ... ok`, with all 17 MPC tests run; declared dependencies resolved to PyYAML 6.0.5 and Pillow 13.0.0. Linux log confirms 64 tests (2 Windows-only skips), 98.05% statement / 96.59% branch coverage, JavaScript 100% line / 96.30% branch and 2 intentional TODO reproductions. This verifies native Windows hidden discovery and the measured coverage gates, not live ComfyUI feasibility or independent finding closure. All five review threads remain open; H-01/H-02 still block acceptance.
