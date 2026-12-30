@@ -4,6 +4,7 @@ import { api } from "../../scripts/api.js";
 const NODE = "OpalFruitModularPromptConstruction";
 const CONFIG = ["library", "category", "subcategory", "wildcard_collection",
     "preset_collection", "preset_id"];
+const MODES = ["off", "text", "wildcard", "preset"];
 const DATA_MODES = ["wildcard", "preset"];
 const COLLECTION = { wildcard: "wildcard_collection", preset: "preset_collection" };
 const DOWNSTREAM = {
@@ -23,6 +24,68 @@ function install(node) {
     let requestId = 0;
     let restoring = false;
     let last = Object.fromEntries(CONFIG.map(name => [name, value(name)]));
+
+    // Keep the native combo as the single serialized mode value. The
+    // segmented DOM control is presentation only and never queues a value.
+    widgets.mode.hidden = true;
+    const row = document.createElement("div");
+    Object.assign(row.style, {
+        display: "flex", gap: "3px", width: "100%", height: "100%",
+        alignItems: "stretch", boxSizing: "border-box",
+    });
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", "MPC mode");
+    const buttons = MODES.map(choice => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = choice[0].toUpperCase() + choice.slice(1);
+        Object.assign(button.style, {
+            flex: "1 1 0", minWidth: "0", padding: "0 2px",
+            fontSize: "11px", borderRadius: "4px", cursor: "pointer",
+            border: "1px solid var(--border-color, #666)",
+            color: "var(--input-text, #ddd)",
+        });
+        button.addEventListener("click", event => {
+            event.stopPropagation();
+            const previous = mode();
+            if (previous === choice) return;
+            if (typeof widgets.mode.setValue === "function") {
+                widgets.mode.setValue(choice, { node });
+            } else {
+                widgets.mode.value = choice;
+                widgets.mode.callback?.(choice);
+                node.onWidgetChanged?.("mode", choice, previous, widgets.mode);
+                node.graph?.incrementVersion();
+            }
+        });
+        row.append(button);
+        return button;
+    });
+    const modeButtons = node.addDOMWidget("MPC mode buttons", "mpc-mode-buttons", row, {
+        serialize: false, hideOnZoom: false, margin: 4,
+        getMinHeight: () => 28, getMaxHeight: () => 28,
+    });
+    modeButtons.serialize = false;
+    // Position the mode row before mode-dependent controls. It is excluded
+    // from both named and positional workflow values.
+    const buttonIndex = node.widgets.findIndex(w => w.name === modeButtons.name);
+    const modeIndex = node.widgets.findIndex(w => w.name === "mode");
+    if (buttonIndex > modeIndex + 1) {
+        const ordered = [...node.widgets];
+        const [buttonWidget] = ordered.splice(buttonIndex, 1);
+        ordered.splice(modeIndex + 1, 0, buttonWidget);
+        node.widgets = ordered;
+    }
+
+    function syncButtons() {
+        buttons.forEach((button, index) => {
+            const selected = MODES[index] === mode();
+            button.setAttribute("aria-pressed", String(selected));
+            button.style.background = selected
+                ? "var(--primary-color, #416d93)" : "var(--comfy-input-bg, #292929)";
+            button.style.color = selected ? "#fff" : "var(--input-text, #ddd)";
+        });
+    }
 
     // Keep IDs as widget values; display names are presentation only. The
     // invalid current value stays visible and serializable until corrected.
@@ -57,7 +120,9 @@ function install(node) {
         status.hidden = !fileMode() || !message;
     }
 
+    let previousMode;
     function layout() {
+        syncButtons();
         widgets.manual_text.hidden = mode() !== "text";
         for (const name of CONFIG) {
             widgets[name].hidden = !fileMode() ||
@@ -67,9 +132,12 @@ function install(node) {
         refreshButton.hidden = !fileMode();
         status.hidden = !fileMode() || !status.value;
         node.setDirtyCanvas(true, true);
-        // Preserve manually chosen node dimensions; only expand if needed.
+        // Collapse the previous mode's space when switching modes. Preserve
+        // user resizing within the same mode, expanding for status if needed.
         const size = node.computeSize();
-        if (size[1] > node.size[1]) node.setSize([node.size[0], size[1]]);
+        if (previousMode !== mode() || size[1] > node.size[1])
+            node.setSize([node.size[0], size[1]]);
+        previousMode = mode();
     }
 
     async function refresh() {
@@ -126,50 +194,6 @@ function install(node) {
             return result;
         };
     }
-
-    // Native numeric widgets have already converted input to a JS Number.
-    // Reject even representable integers above MAX_SAFE_INTEGER: an adjacent
-    // literal may have been rounded to the same Number. Never clamp the
-    // widget or narrow the exact Python uint64 contract.
-    const seed = widgets.seed_in;
-    function requireSafeSeed(v) {
-        if (!Number.isSafeInteger(v) || v < 0) {
-            throw new Error("MPC seed widget cannot represent this integer exactly. Enter a nonnegative integer up to 9007199254740991; for larger seeds, reset the widget to a safe value and link a backend INT, or use an exact decimal-string API seed.");
-        }
-    }
-
-    // v1.62.3 LGraphNode.serializeFromStoreState copies raw widget values
-    // into both representations before onSerialize, independently of
-    // serializeValue. Validate the actual persisted values after any prior
-    // hook. Even a linked node can persist an unsafe dormant fallback.
-    const oldWorkflowSerialize = node.onSerialize;
-    node.onSerialize = function (data) {
-        const result = oldWorkflowSerialize?.call(this, data);
-        const named = data.widgets_values_named;
-        if (named && Object.hasOwn(named, "seed_in")) requireSafeSeed(named.seed_in);
-        const index = this.widgets.filter(w => w.serialize !== false)
-            .findIndex(w => w.name === "seed_in");
-        const positional = data.widgets_values;
-        if (positional && index >= 0 && index < positional.length) {
-            requireSafeSeed(positional[index]);
-        }
-        return result;
-    };
-
-    // executionUtil passes an ExecutableNodeDTO to the widget serializer
-    // before resolving input links. A raw link ID is not proof of an exact
-    // server-side connection (e.g. a virtual primitive or dangling link).
-    const oldSerialize = seed.serializeValue;
-    seed.serializeValue = async function (dto, ...args) {
-        const v = oldSerialize ? await oldSerialize.call(this, dto, ...args) : this.value;
-        const slot = dto?.inputs?.findIndex(input => input.name === "seed_in") ?? -1;
-        const resolved = slot >= 0 ? dto.resolveInput?.(slot) : undefined;
-        if (resolved?.widgetInfo) requireSafeSeed(resolved.widgetInfo.value);
-        else if (!resolved) requireSafeSeed(v);
-        // A resolved backend connection is later serialized as a link,
-        // not this dormant widget value. Python retains the full uint64.
-        return v;
-    };
 
     const oldConfigure = node.onConfigure;
     node.onConfigure = function (...args) {

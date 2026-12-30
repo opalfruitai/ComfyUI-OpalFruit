@@ -33,7 +33,7 @@ The two YAML nodes work together as a prompt loop. The Image Contact Sheet is co
 
 ## Node: Modular Prompt Construction (OpalFruit)
 
-MPC builds a prompt by chaining small modules, each with the same `prompt_in` / `seed_in` inputs and `prompt_out` / `seed_out` outputs. Use seven standalone instances directly on the workflow canvas for subject, wardrobe, action, environment, composition, lighting and aesthetic, in that order. Each node exposes its own configuration controls. No subgraph or widget promotion is required. No final assembler or external node pack is required.
+MPC builds a prompt by chaining small modules, each with the same `prompt_in` / `seed_in` inputs and `prompt_out` / `seed_out` outputs. Use seven standalone instances directly on the workflow canvas for subject, wardrobe, action, environment, composition, lighting and aesthetic, in that order. Both inputs are connection sockets only; connect an external STRING (empty if desired) and INT seed source to the first node. Each node exposes its own four mode buttons and only the controls relevant to the active mode. No subgraph or widget promotion is required. No final assembler or external node pack is required.
 
 ### Modes
 
@@ -82,11 +82,9 @@ Choose wildcard or preset, then library, category, subcategory and collection; i
 
 ### Seed precision and host validation
 
-The backend supports the full unsigned 64-bit range (0 through 2⁶⁴−1). Native browser numeric widgets use JavaScript Numbers; use a direct seed of **0 through 9,007,199,254,740,991** (2⁵³−1). The extension now rejects unsafe numeric literals at workflow serialization and API prompt serialization rather than saving or queueing rounded values. It deliberately does not clamp the widget or narrow the backend seed range.
+The backend supports the full unsigned 64-bit range (0 through 2⁶⁴−1). MPC has no numeric seed widget; an external seed source provides the INT input. Native browser numeric widgets use JavaScript Numbers, so use a safe literal of **0 through 9,007,199,254,740,991** (2⁵³−1) in such sources. For larger values, use an exact backend INT source or a decimal-string seed in a direct API prompt; MPC cannot recover precision lost by an upstream widget. Genuine links between MPC nodes preserve Python's integer arithmetic.
 
-For larger values, keep the native widget at a safe fallback (e.g. 0) and connect an exact backend INT output. A direct API prompt can supply an exact decimal string for the host's INT conversion. A linked node's dormant widget is still persisted; if it contains an unsafe value, disconnect, correct the fallback, and reconnect. An unresolved/virtual link is not automatically exempt. If a previously saved workflow contains an unsafe numeric literal, its original digits cannot be recovered from a rounded Number; correct a copy of the workflow JSON to a safe seed or use an exact backend link.
-
-The save guard also runs on host graph snapshots, not just explicit Save. Actual error display, correction/recovery, save/reload and queue behaviour in ComfyUI v0.50.0 / pinned frontend v1.62.3 still require live-host acceptance. The guard is source-verified and tested with a mocked host, not a claim of live compatibility. Subgraph widget promotion is outside MPC scope. See [lighting diagnostic](docs/engineering/OPA-31/lighting-diagnostic.md) and [implementation report](docs/engineering/OPA-31/implementation-report.md).
+For workflows created with the earlier pre-release MPC schema (which had prompt and seed widgets), add fresh MPC instances and reconnect the inputs; automatic migration of old widget records is not guaranteed. The backend/API semantics are unchanged. The socket-only inputs and mode buttons require live-host acceptance on the target ComfyUI v0.50.0 / pinned frontend v1.62.3. See [lighting diagnostic](docs/engineering/OPA-31/lighting-diagnostic.md) and [implementation report](docs/engineering/OPA-31/implementation-report.md).
 
 ## Node: YAML Expression Loader
 

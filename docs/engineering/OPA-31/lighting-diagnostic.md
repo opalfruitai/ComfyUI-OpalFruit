@@ -6,7 +6,7 @@ Status: **not live-tested**. The direct workflow JSON is a diagnostic candidate,
 
 1. Use the existing feature branch in the node pack, restart ComfyUI, hard-refresh the browser. Record ComfyUI git SHA/tag, frontend version from the UI/server startup and browser/canvas or Vue node mode. Target v0.50.0 / v1.62.3.
 2. Use a test namespace. Copy the repository's `assets/of-prompt-library/default/lighting/natural/daylight.txt` and `daylight.yaml` into `D:\comfyui-user\user\of-prompt-library\mpc-diagnostic\lighting\natural\` (create directories; do not overwrite existing files). Keep production default untouched. Open browser DevTools Network, filter `/opalfruit/mpc/discover`, enable preserve log. For prompt tests inspect POST `/prompt` request payload; for save tests inspect exported workflow JSON.
-3. Import [lighting-direct-diagnostic.json](lighting-direct-diagnostic.json). If import fails, add one MPC and two native Preview as Text nodes manually, linking prompt_out and seed_out respectively. Set prompt_in to Lighting reference, seed_in to 0. No other nodes needed.
+3. Import [lighting-direct-diagnostic.json](lighting-direct-diagnostic.json). If import fails, add one MPC, native Text (PrimitiveString), native Int (PrimitiveInt), and two native Preview as Text nodes manually. Connect Text with value Lighting reference to prompt_in, Int with fixed value 0 to seed_in, and MPC outputs to the previews respectively. Use fresh MPC nodes if an older pre-release workflow fails to restore its socket metadata.
 
 ## Standalone reference
 
@@ -19,13 +19,13 @@ Status: **not live-tested**. The direct workflow JSON is a diagnostic candidate,
 
 ## Independent direct instances
 
-1. Add a second standalone MPC node on the same canvas (not a subgraph). Connect its outputs to separate Preview as Text nodes. Set prompts Lighting A and Lighting B and fixed seeds 0 and 37; in Off mode expect A/100 and B/137.
+1. Add a second standalone MPC node on the same canvas (not a subgraph). Connect its outputs to separate Preview as Text nodes. Connect independent Text and Int sources with prompts Lighting A and Lighting B and fixed seeds 0 and 37; in Off mode expect A/100 and B/137.
 2. Configure A wildcard in the diagnostic namespace; configure B text, then preset with a different contribution. Verify mode visibility, cascading choices, independent retained TXT/YAML selections, refresh, stale labels, asynchronous responses, endpoint failures and queue outputs. Changes to one node must not affect the other.
 3. Save and reload; repeat and capture expected versus observed controls, queries, raw workflow and API payloads.
 
 ## H-02: precision and effective serialization
 
-For standalone seeds on both direct nodes (including reload), try 9007199254740991, 9007199254740992 and 9007199254740993; use fixed seed, not randomize. Safe maximum must queue exactly; unsafe literal must be rejected before silent save/queue or preserved exactly. Inspect raw workflow JSON and raw POST /prompt payload, not just displayed digits. Do not accept the rounded 9007199254740992 in place of 9007199254740993. The node now rejects unsafe persisted and queued literals using the pinned host serialization hooks. Run this on a disposable diagnostic workflow, not unsaved production work. Note whether the error is visible on edit/change tracking, Save/Export and Queue, and whether correcting the widget to 0 restores normal saving and queueing. A previously saved unsafe literal cannot be recovered from a rounded Number; if such a file fails to load, repair both seed representations (named and positional, where present) in a copy before retrying. Also check that an unsafe dormant seed on a linked node blocks persistence explicitly, and that disconnecting, setting a safe fallback and reconnecting restores the genuine link. Do not claim actual host compatibility from offline tests.
+Verify that the MPC node shows only prompt_in and seed_in connection sockets, four mutually exclusive mode buttons, and the controls for the active mode. Switch from Text/Preset to Off and confirm that unused vertical space collapses. Save/reload and verify mode and configuration retention, input links, and that neither input nor the mode-button presentation appears in MPC's serialized widget values. Inspect the raw POST /prompt payload: both inputs should be connection arrays with genuine backend sources, not literals originating in MPC. Native external seed widgets are limited to JavaScript safe integers; do not use a rounded browser literal for a full-width seed. Run the exact decimal-string API diagnostic below for large seeds. No MPC-local seed widget guard is needed in the new schema; external widget precision remains the responsibility of that source.
 
 To test exact backend API independently, submit an API prompt to local ComfyUI (not through the numeric frontend), using PowerShell:
 
@@ -49,6 +49,6 @@ Expected seed previews: 99 (max + 100 modulo 2^64) and 199; prompt preview exact
 
 ## Evidence to return
 
-- Actual versions, workflow saved after direct import/configuration, per-instance screenshots and network queries, raw prompt payload and saved widget values (safe/unsafe), actual preview results and exceptions.
+- Actual versions, workflow saved after direct import/configuration, per-instance screenshots and network queries, raw prompt payload and saved widget values (mode and selections; no seed or prompt literals), actual preview results and exceptions.
 - Pass/fail for direct instance isolation, refresh/stale/errors, workflow persistence, exact API/linked seed and file cache invalidation.
 - Remove only the temporary diagnostic namespace after testing. Do not merge, release, or move the issue to Done. Seven directly chained MPC nodes on the main canvas and Krea 2 generation are subsequent acceptance gates.

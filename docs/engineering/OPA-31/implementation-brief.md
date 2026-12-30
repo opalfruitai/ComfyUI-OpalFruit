@@ -14,11 +14,11 @@ Implement one generic self-contained read-only MPC node, with independently test
 
 Display name: Modular Prompt Construction (OpalFruit). Category: OpalFruit/Prompt.
 
-- prompt_in: STRING, convertible widget, default empty.
-- seed_in: INT, convertible widget, default 0.
+- prompt_in: STRING, required connection socket only; start the chain with an external STRING source (which may be empty).
+- seed_in: INT, required connection socket only; start the chain with an external INT seed source.
 - prompt_out: STRING.
 - seed_out: INT.
-- Mode: off (default), text, wildcard, preset.
+- Mode: off (default), text, wildcard, preset, shown as four mutually exclusive buttons in one row. The native combo is hidden but remains the serialized mode value. Collapse unused vertical space on mode changes.
 - Manual text: empty by default, visible only in text mode.
 - Library: default namespace initially; category, subcategory, collection and preset initially unselected.
 - Library/category/subcategory/collection visible in wildcard and preset modes; preset selector only in preset mode.
@@ -41,7 +41,7 @@ Use local random.Random(seed_in).randrange(len(entries)) for wildcard selection;
 
 Native KSampler and KSamplerAdvanced declare unsigned 64-bit seed bounds in ComfyUI v0.50.0 nodes.py lines 1612 and 1641: https://github.com/Comfy-Org/ComfyUI/blob/v0.50.0/nodes.py#L1612
 
-Reject seeds outside 0..2**64-1. Every successful mode advances seed_out = (seed_in + 100) % (2**64). Reserve offsets 0..99; MVP uses offset 0 only. Off preserves downstream seed allocation; inserting/removing nodes shifts downstream seeds. Sampler seed independent. Wraparound is an MPC decision. Test standalone frontend precision at 2**53-1, 2**53 and 2**53+1 at both workflow save/reload and effective API queue boundaries. Preserve exact seeds or explicitly reject unsafe native widget literals before silent persistence or queueing. Preserve genuine linked INT and decimal-string API paths for the full unsigned 64-bit backend range. Do not claim full serialization support until verified.
+Reject seeds outside 0..2**64-1. Every successful mode advances seed_out = (seed_in + 100) % (2**64). Reserve offsets 0..99; MVP uses offset 0 only. Off preserves downstream seed allocation; inserting/removing nodes shifts downstream seeds. Sampler seed independent. Wraparound is an MPC decision. MPC has no native seed widget following the approved socket-only UX correction. Verify that no dormant seed widget is persisted or queued. Preserve genuine linked INT and decimal-string API paths for the full unsigned 64-bit backend range. External seed-source widgets remain subject to their own JavaScript precision limits; use an exact backend source or decimal-string API value above 2**53-1. Do not claim full serialization support until verified.
 
 ## Collection parsing
 
@@ -77,7 +77,7 @@ Inspect repository conventions, current registration, tests and CI before editin
 
 ## Manual integration acceptance
 
-First validate one lighting instance without GPU/model loading: registration/defaults, cascading choices, retained mode selections, refresh/stale choices, save/reload, independent configuration of two standalone nodes, seed precision/serialization, cache invalidation after external edits and meaningful errors. Then configure seven MPC instances directly on the main workflow canvas and validate ordering/formatting, independent seed reservations, mixed modes, existing LoRA trigger injection and successful Krea 2 generation. Record actual host/frontend versions and results. Frontend API and exact 64-bit widget serialization remain open validation tasks; do not silently narrow seed contract.
+First validate one lighting instance without GPU/model loading: registration/defaults, cascading choices, retained mode selections, refresh/stale choices, save/reload, independent configuration of two standalone nodes, seed precision/serialization, cache invalidation after external edits and meaningful errors. Then configure seven MPC instances directly on the main workflow canvas and validate ordering/formatting, independent seed reservations, mixed modes, existing LoRA trigger injection and successful Krea 2 generation. Record actual host/frontend versions and results. Frontend API and exact 64-bit linked/API serialization remain open validation tasks; do not silently narrow seed contract.
 
 ## Deferred scope
 

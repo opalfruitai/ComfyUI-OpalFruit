@@ -224,8 +224,8 @@ class ModularPromptConstruction:
         # Dynamic combo inventories are populated by the frontend, but the
         # server validates actual selections at execution, not against placeholders.
         return {"required": {
-            "prompt_in": ("STRING", {"default": "", "multiline": True}),
-            "seed_in": ("INT", {"default": 0, "min": 0, "max": MAX_SEED}),
+            "prompt_in": ("STRING", {"forceInput": True}),
+            "seed_in": ("INT", {"forceInput": True, "min": 0, "max": MAX_SEED}),
             "mode": (list(MODES),),
         }, "optional": {
             "manual_text": ("STRING", {"default": "", "multiline": True}),

@@ -28,23 +28,40 @@ try {
 }
 
 const initial = {
-    prompt_in: "", seed_in: 0, mode: "off", manual_text: "", library: "default",
+    mode: "off", manual_text: "", library: "default",
     category: "", subcategory: "", wildcard_collection: "", preset_collection: "", preset_id: "",
 };
+class FakeElement {
+    constructor() { this.style = {}; this.children = []; this.attributes = {}; this.listeners = {}; }
+    setAttribute(name, value) { this.attributes[name] = value; }
+    append(element) { this.children.push(element); }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    click() { this.listeners.click({ stopPropagation() {} }); }
+}
+globalThis.document = { createElement: () => new FakeElement() };
 class FakeNode {
     constructor() {
         this.widgets = Object.entries(initial).map(([name, value]) =>
             ({ name, value, options: {}, callback() {} }));
         this.size = [300, 150];
-        this.inputs = [];
+        this.inputs = [{ name: "prompt_in", type: "STRING" }, { name: "seed_in", type: "INT" }];
+        this.graph = { incrementVersion: () => { this.version = (this.version ?? 0) + 1; } };
     }
     addWidget(type, name, value, callback, options) {
         const w = { type, name, value, callback, options };
         this.widgets.push(w);
         return w;
     }
+    addDOMWidget(name, type, element, options) {
+        const w = { name, type, element, options };
+        this.widgets.push(w);
+        return w;
+    }
     setDirtyCanvas() {}
-    computeSize() { return [300, 200]; }
+    computeSize() {
+        return [300, 40 + this.widgets.filter(w => !w.hidden)
+            .reduce((height, w) => height + (w.options.getMinHeight?.() ?? (w.name === "manual_text" ? 100 : 20)), 0)];
+    }
     setSize(size) { this.size = size; }
     onConfigure(values) {
         for (const [name, value] of Object.entries(values)) this.w(name).value = value;
@@ -171,100 +188,70 @@ test("out-of-order responses cannot overwrite latest choices", async () => {
     assert.equal(node.w("Library status").hidden, true);
 });
 
-// v1.62.3 executionUtil graphToPrompt saves the workflow first, then
-// invokes the widget serializer with the ExecutableNodeDTO, then overrides
-// inputs with resolved values/links. This is a source-shaped boundary model,
-// not a claimed live ComfyUI session.
-async function queueSeed(node, resolved) {
-    const workflow = node.serialize();
-    const dto = {
-        inputs: node.inputs.map(input => ({ name: input.name, linkId: input.link })),
-        resolveInput: () => resolved,
-    };
-    const literal = await node.w("seed_in").serializeValue(dto, 1);
-    const effective = resolved
-        ? resolved.widgetInfo ? resolved.widgetInfo.value : [resolved.origin_id, resolved.origin_slot]
-        : literal;
-    return { workflow, seed: effective };
-}
-
-test("standalone save/reload and effective queue preserve safe seed and reject rounded literals", async () => {
+test("socket-only inputs, mode buttons, compact layout and persistence", async () => {
+    handler = async url => response(data(url.searchParams.get("mode")));
     const node = createNode();
-    const seed = node.w("seed_in");
-    seed.value = Number.MAX_SAFE_INTEGER;
-    const result = await queueSeed(node);
-    const saved = JSON.parse(JSON.stringify(result.workflow));
-    assert.equal(saved.widgets_values[1], Number.MAX_SAFE_INTEGER);
-    assert.equal(saved.widgets_values_named.seed_in, Number.MAX_SAFE_INTEGER);
-    assert.equal(result.seed, Number.MAX_SAFE_INTEGER);
+    await tick();
+    assert.deepEqual(node.inputs.map(i => [i.name, i.type]), [["prompt_in", "STRING"], ["seed_in", "INT"]]);
+    assert.equal(node.w("prompt_in"), undefined);
+    assert.equal(node.w("seed_in"), undefined);
+    assert.equal(node.w("mode").hidden, true);
+    const row = node.w("MPC mode buttons");
+    assert.equal(row.options.serialize, false);
+    assert.equal(row.serialize, false);
+    assert.equal(row.options.getMinHeight(), 28);
+    assert.equal(row.options.getMaxHeight(), 28);
+    assert.equal(node.widgets.indexOf(row), node.widgets.indexOf(node.w("mode")) + 1);
+    const buttons = row.element.children;
+    assert.deepEqual(buttons.map(b => b.textContent), ["Off", "Text", "Wildcard", "Preset"]);
+    const pressed = () => buttons.map(b => b.attributes["aria-pressed"]);
+    assert.deepEqual(pressed(), ["true", "false", "false", "false"]);
+    const compactHeight = node.size[1];
+    buttons[0].click();
+    assert.equal(node.version, undefined);
+    buttons[1].click();
+    assert.equal(node.version, 1);
+    assert.equal(node.w("mode").value, "text");
+    assert.deepEqual(pressed(), ["false", "true", "false", "false"]);
+    assert.ok(node.size[1] > compactHeight);
+    node.change("manual_text", "retained text");
+    buttons[0].click();
+    assert.equal(node.size[1], compactHeight);
+    buttons[2].click();
+    await tick();
+    assert.equal(node.w("wildcard_collection").hidden, false);
+    buttons[3].click();
+    await tick();
+    assert.deepEqual(pressed(), ["false", "false", "false", "true"]);
+    const saved = node.serialize();
+    assert.equal(saved.widgets_values[0], "preset");
+    assert.equal(saved.widgets_values_named.mode, "preset");
+    assert.equal(saved.widgets_values_named.manual_text, "retained text");
+    assert.equal(Object.hasOwn(saved.widgets_values_named, "MPC mode buttons"), false);
+    assert.equal(Object.hasOwn(saved.widgets_values_named, "seed_in"), false);
+    assert.equal(Object.hasOwn(saved.widgets_values_named, "prompt_in"), false);
     const restored = createNode();
     restored.onConfigure(saved.widgets_values_named);
-    assert.equal((await queueSeed(restored)).seed, Number.MAX_SAFE_INTEGER);
-    // Above the safe integer boundary the native Number may already have rounded.
-    assert.equal(Number("9007199254740993"), 2 ** 53);
-    for (const unsafe of [2 ** 53, Number("9007199254740993"), -1, 1.5, NaN, Infinity, "5"]) {
-        seed.value = unsafe;
-        assert.throws(() => node.serialize(), /MPC seed widget/);
-        await assert.rejects(queueSeed(node), /MPC seed widget/);
-        await assert.rejects(seed.serializeValue(), /MPC seed widget/);
-    }
-    seed.value = 0;
-    assert.equal((await queueSeed(node)).seed, 0); // correction is recoverable
     await tick();
+    assert.equal(restored.w("MPC mode buttons").element.children[3].attributes["aria-pressed"], "true");
+    assert.equal(restored.w("manual_text").value, "retained text");
 });
 
-test("genuine backend link keeps exact server INT path, unresolved virtual link does not bypass guard", async () => {
-    const node = createNode();
-    const seed = node.w("seed_in");
-    node.inputs = [{ name: "seed_in", link: 42 }];
-    const link = { origin_id: "17", origin_slot: 1 };
-    seed.value = 0;
-    assert.deepEqual((await queueSeed(node, link)).seed, ["17", 1]);
-    assert.equal(node.serialize().widgets_values_named.seed_in, 0);
-    // An invalid dormant literal is still persisted by the host even when linked.
-    seed.value = 2 ** 53;
-    assert.throws(() => node.serialize(), /MPC seed widget/);
-    await assert.rejects(queueSeed(node, link), /MPC seed widget/);
-    // Exercise the API serializer itself independent of graph-save preflight.
-    await assert.rejects(seed.serializeValue({ inputs: [{ name: "seed_in", linkId: 42 }],
-        resolveInput: () => undefined }, 1), /MPC seed widget/);
-    await assert.rejects(seed.serializeValue(), /MPC seed widget/);
-    seed.value = 0;
-    // A resolved literal must itself be checked, even though a link exists.
-    await assert.rejects(queueSeed(node, { widgetInfo: { value: 2 ** 53 } }), /MPC seed widget/);
-    assert.equal((await queueSeed(node, { widgetInfo: { value: 42 } })).seed, 42);
-    seed.serialize = false;
-    seed.value = 2 ** 53;
-    assert.deepEqual((await queueSeed(node, link)).seed, ["17", 1]);
-    await assert.rejects(queueSeed(node), /MPC seed widget/);
-    await tick();
-});
-
-test("workflow serialization checks both persisted representations after existing hook", async () => {
-    for (const field of ["widgets_values", "widgets_values_named"]) {
-        const node = new FakeNode();
-        node.onSerialize = function (data) {
-            assert.equal(this, node);
-            data.properties = { existing: true };
-            if (field === "widgets_values") data.widgets_values[1] = 2 ** 53;
-            else data.widgets_values_named.seed_in = 2 ** 53;
-        };
-        node.onNodeCreated();
-        assert.throws(() => node.serialize(), /MPC seed widget/);
-    }
+test("native mode widget setValue is used when available", async () => {
     const node = new FakeNode();
-    node.onSerialize = data => { data.properties = { existing: true }; };
+    const mode = node.w("mode");
+    let called = 0;
+    mode.setValue = (value, options) => {
+        assert.equal(options.node, node);
+        called++;
+        node.change("mode", value);
+    };
     node.onNodeCreated();
-    assert.deepEqual(node.serialize().properties, { existing: true });
-    // Non-persisted linked widget has no dormant literal to validate.
-    node.w("seed_in").serialize = false;
-    node.w("seed_in").value = 2 ** 53;
-    assert.equal(Object.hasOwn(node.serialize().widgets_values_named, "seed_in"), false);
-    // Compatibility with serialized records that contain just one form.
-    const legacy = createNode();
-    assert.throws(() => legacy.onSerialize({ widgets_values: ["", 2 ** 53] }), /MPC seed widget/);
-    assert.throws(() => legacy.onSerialize({ widgets_values_named: { seed_in: 2 ** 53 } }), /MPC seed widget/);
-    assert.doesNotThrow(() => legacy.onSerialize({}));
+    await tick();
+    node.w("MPC mode buttons").element.children[1].click();
+    assert.equal(called, 1);
+    assert.equal(mode.value, "text");
+    assert.equal(node.w("manual_text").hidden, false);
     await tick();
 });
 
@@ -322,19 +309,10 @@ test("unrelated node definition and repeated installation are unchanged", async 
     await tick();
 });
 
-test("seed guard preserves an original widget serializer and ignores incomplete nodes", async () => {
+test("incomplete nodes are ignored", async () => {
     const incomplete = new FakeNode();
     incomplete.widgets = incomplete.widgets.filter(w => w.name !== "mode");
     incomplete.onNodeCreated();
     assert.equal(incomplete.w("Refresh"), undefined);
-    const node = new FakeNode();
-    node.w("seed_in").serializeValue = async () => 42;
-    delete node.inputs;
-    node.onNodeCreated();
-    assert.equal(await node.w("seed_in").serializeValue(), 42);
-    const unsafe = new FakeNode();
-    unsafe.w("seed_in").serializeValue = async () => 2 ** 53;
-    unsafe.onNodeCreated();
-    await assert.rejects(queueSeed(unsafe), /MPC seed widget/);
     await tick();
 });

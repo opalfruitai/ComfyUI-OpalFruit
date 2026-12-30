@@ -256,6 +256,8 @@ class MPCTests(unittest.TestCase):
     def test_node_contract(self):
         node = mpc.ModularPromptConstruction
         schema = node.INPUT_TYPES()
+        self.assertEqual(schema["required"]["prompt_in"], ("STRING", {"forceInput": True}))
+        self.assertTrue(schema["required"]["seed_in"][1]["forceInput"])
         self.assertEqual(schema["required"]["seed_in"][1]["max"], 2**64 - 1)
         self.assertEqual(schema["required"]["mode"][0], list(mpc.MODES))
         self.assertEqual(schema["optional"]["library"][1]["default"], "default")

@@ -165,3 +165,30 @@ No existing node mappings, backend processing, fixture contents, production libr
 ### Standalone remote CI verification
 
 [CI run 18](https://github.com/opalfruitai/ComfyUI-OpalFruit/actions/runs/52798739360) completed successfully on `0d3e339d589cb460429e164450594ee46c3dc6de`. Verified job logs: Linux Python 65 run, 63 passed, 2 Windows-only skips; Python statement/branch gates 98.05%/96.59%; JavaScript 10 passed, 0 failed, 0 TODO, line/branch/functions 100%/97.00%/96.67%. Windows MPC job ran 18 tests, all passed, including native `attrib +h` hidden-attribute verification and exact large seed chain. Both jobs used declared runtime dependencies PyYAML 6.0.5 and Pillow 13.0.0. This is CI evidence, not live ComfyUI frontend/API evidence. Independent re-review requested, no review thread resolved by author.
+
+## User acceptance feedback — socket-only inputs and mode buttons (2026-12-30)
+
+The user verified the previous revision in their ComfyUI session: Off passes the prompt through and advances each chained seed by 100 (100000 → 100100 → 100200); the 4×4 Text/Off matrix, Preset and Wildcard modes work. A fixed wildcard seed selects the same entry, while changing the external seed permits a new selection. These are user-reported live observations, not tests independently executed here.
+
+Two UX corrections were requested: `prompt_in` and `seed_in` must be connection sockets only, and mode must be a row of four mutually exclusive buttons instead of a native combo. This revision changes the input schema to `forceInput: True`, leaving backend execution, exact uint64 arithmetic, mode names, library handling and existing nodes unchanged. The first MPC needs two upstream sources, even in Off mode. The button row is non-persisted and non-executing; the hidden native mode widget remains the single serialized mode value. Changing modes collapses unused vertical space; manual resizing within the same mode is retained unless expansion is needed. No runtime dependencies added.
+
+Pinned frontend evidence: [litegraphService.ts](https://github.com/Comfy-Org/ComfyUI_frontend/blob/v1.62.3/src/services/litegraphService.ts#L367-L494) adds an input socket and skips widget construction for `forceInput`; [domWidget.ts](https://github.com/Comfy-Org/ComfyUI_frontend/blob/v1.62.3/src/scripts/domWidget.ts#L141-L283) supports DOM widgets with fixed minimum/maximum height; [BaseWidget.ts](https://github.com/Comfy-Org/ComfyUI_frontend/blob/v1.62.3/src/lib/litegraph/src/widgets/BaseWidget.ts#L836-L858) handles value changes and graph version updates; [widgetsView.ts](https://github.com/Comfy-Org/ComfyUI_frontend/blob/v1.62.3/src/lib/litegraph/src/node/widgetsView.ts#L191-L250) supports ordering through the widgets setter. The direct diagnostic now uses genuine native PrimitiveString and PrimitiveInt sources ([ComfyUI v0.50.0 nodes_primitive.py](https://github.com/Comfy-Org/ComfyUI/blob/v0.50.0/comfy_extras/nodes_primitive.py)).
+
+The prior MPC-local seed widget guard and its widget-only tests are retired because the revised schema creates no seed widget at all. Exact backend/API and linked-seed regressions remain; external seed widgets retain their own JavaScript precision limits. No unsafe external literal is claimed to be recoverable or validated by MPC before upstream conversion. Earlier implementation and review evidence remains historical. Automatic migration of pre-release MPC workflow records is not promised; use freshly created nodes and connect external sources if old records retain widget metadata.
+
+### Actual tests for UX revision
+
+Linux Python 3.12.16, PyYAML 6.0.3, Pillow 13.0.0, Node.js v24.24.0, coverage.py 7.18.1.
+
+| Check | Result |
+| --- | --- |
+| Python unit suite with branch coverage | 65 run, 63 passed, 2 Windows-only skips, no failures/errors |
+| MPC Python coverage | 201/205 statements (98.05%), 85/88 branches (96.59%) |
+| JavaScript syntax | Passed |
+| Frontend tests with V8 coverage | 9 passed, no failures/skips/TODO; 100% lines, 95.60% branches, 96.88% functions |
+| Real-host integration checks | 6 skipped; real host not available |
+| Direct diagnostic JSON | Statically checked; actual import still pending |
+
+New frontend regressions verify socket-only shape, all four buttons, exclusive selection, callback and graph-change propagation, collapse/expand, native mode persistence, no duplicate UI widget or input literal serialization, and mode/configuration restoration. Existing discovery/cascading/error/instance-isolation tests remain green. Both minimum (90%) and target (95%) coverage gates pass.
+
+Live acceptance of the **new** socket and button rendering, workflow save/reload, exact API/link checks, seven-node composition and Krea 2 generation remains outstanding. No merge/release or closure. Obtain independent review of the UX revision before final acceptance.

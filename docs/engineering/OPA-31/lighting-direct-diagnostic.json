@@ -1,41 +1,120 @@
 {
   "id": "f649b072-04d7-4606-beeb-cc47992441e3",
   "revision": 0,
-  "last_node_id": 3,
-  "last_link_id": 2,
+  "last_node_id": 5,
+  "last_link_id": 4,
   "nodes": [
     {
-      "id": 1,
-      "type": "OpalFruitModularPromptConstruction",
+      "id": 4,
+      "type": "PrimitiveString",
       "pos": [
-        80,
-        120
+        30,
+        80
       ],
       "size": [
-        330,
-        380
+        260,
+        100
       ],
       "flags": {},
       "order": 0,
       "mode": 0,
       "inputs": [
         {
+          "localized_name": "value",
+          "name": "value",
+          "type": "STRING",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "STRING",
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            3
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveString"
+      },
+      "widgets_values": [
+        "Lighting reference"
+      ]
+    },
+    {
+      "id": 5,
+      "type": "PrimitiveInt",
+      "pos": [
+        30,
+        230
+      ],
+      "size": [
+        260,
+        100
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "value",
+          "name": "value",
+          "type": "INT",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "INT",
+          "name": "INT",
+          "type": "INT",
+          "links": [
+            4
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "PrimitiveInt"
+      },
+      "widgets_values": [
+        0,
+        "fixed"
+      ]
+    },
+    {
+      "id": 1,
+      "type": "OpalFruitModularPromptConstruction",
+      "pos": [
+        360,
+        120
+      ],
+      "size": [
+        330,
+        110
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
           "localized_name": "prompt_in",
           "name": "prompt_in",
           "type": "STRING",
-          "widget": {
-            "name": "prompt_in"
-          },
-          "link": null
+          "link": 3
         },
         {
           "localized_name": "seed_in",
           "name": "seed_in",
           "type": "INT",
-          "widget": {
-            "name": "seed_in"
-          },
-          "link": null
+          "link": 4
         },
         {
           "localized_name": "mode",
@@ -132,8 +211,6 @@
         "Node name for S&R": "OpalFruitModularPromptConstruction"
       },
       "widgets_values": [
-        "Lighting reference",
-        0,
         "off",
         "",
         "default",
@@ -142,13 +219,23 @@
         "",
         "",
         ""
-      ]
+      ],
+      "widgets_values_named": {
+        "mode": "off",
+        "manual_text": "",
+        "library": "default",
+        "category": "",
+        "subcategory": "",
+        "wildcard_collection": "",
+        "preset_collection": "",
+        "preset_id": ""
+      }
     },
     {
       "id": 2,
       "type": "PreviewAny",
       "pos": [
-        490,
+        770,
         100
       ],
       "size": [
@@ -156,7 +243,7 @@
         125
       ],
       "flags": {},
-      "order": 1,
+      "order": 3,
       "mode": 0,
       "inputs": [
         {
@@ -183,7 +270,7 @@
       "id": 3,
       "type": "PreviewAny",
       "pos": [
-        490,
+        770,
         280
       ],
       "size": [
@@ -191,7 +278,7 @@
         125
       ],
       "flags": {},
-      "order": 2,
+      "order": 4,
       "mode": 0,
       "inputs": [
         {
@@ -230,6 +317,22 @@
       1,
       3,
       0,
+      "INT"
+    ],
+    [
+      3,
+      4,
+      0,
+      1,
+      0,
+      "STRING"
+    ],
+    [
+      4,
+      5,
+      0,
+      1,
+      1,
       "INT"
     ]
   ],
