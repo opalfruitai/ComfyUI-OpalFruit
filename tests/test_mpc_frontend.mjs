@@ -1,0 +1,318 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { test } from "node:test";
+
+// Exercise the actual extension with the target API surface mocked.
+// This deliberately does not claim real ComfyUI/LiteGraph integration.
+let extension;
+let handler;
+globalThis.mpcTestApp = { registerExtension: value => { extension = value; } };
+globalThis.mpcTestApi = { fetchApi: url => handler(new URL(url, "http://localhost")) };
+// Redirect only the two host imports. Load the real file so V8 measures
+// the production module (the older data-URL approach was excluded).
+const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+        if (context.parentURL?.endsWith("/web/mpc.js")) {
+            if (specifier === "../../scripts/app.js")
+                return { url: "data:text/javascript,export const app=globalThis.mpcTestApp", shortCircuit: true };
+            if (specifier === "../../scripts/api.js")
+                return { url: "data:text/javascript,export const api=globalThis.mpcTestApi", shortCircuit: true };
+        }
+        return nextResolve(specifier, context);
+    },
+});
+try {
+    await import("../web/mpc.js");
+} finally {
+    hooks.deregister();
+}
+
+const initial = {
+    mode: "off", manual_text: "", library: "default",
+    category: "", subcategory: "", wildcard_collection: "", preset_collection: "", preset_id: "",
+};
+class FakeElement {
+    constructor() { this.style = {}; this.children = []; this.attributes = {}; this.listeners = {}; }
+    setAttribute(name, value) { this.attributes[name] = value; }
+    append(element) { this.children.push(element); }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    click() { this.listeners.click({ stopPropagation() {} }); }
+}
+globalThis.document = { createElement: () => new FakeElement() };
+class FakeNode {
+    constructor() {
+        this.widgets = Object.entries(initial).map(([name, value]) =>
+            ({ name, value, options: {}, callback() {} }));
+        this.size = [300, 150];
+        this.inputs = [{ name: "prompt_in", type: "STRING" }, { name: "seed_in", type: "INT" }];
+        this.graph = { incrementVersion: () => { this.version = (this.version ?? 0) + 1; } };
+    }
+    addWidget(type, name, value, callback, options) {
+        const w = { type, name, value, callback, options };
+        this.widgets.push(w);
+        return w;
+    }
+    addDOMWidget(name, type, element, options) {
+        const w = { name, type, element, options };
+        this.widgets.push(w);
+        return w;
+    }
+    setDirtyCanvas() {}
+    computeSize() {
+        return [300, 40 + this.widgets.filter(w => !w.hidden)
+            .reduce((height, w) => height + (w.options.getMinHeight?.() ?? (w.name === "manual_text" ? 100 : 20)), 0)];
+    }
+    setSize(size) { this.size = size; }
+    onConfigure(values) {
+        for (const [name, value] of Object.entries(values)) this.w(name).value = value;
+    }
+    // Mirrors v1.62.3 LGraphNode.serializeWidgetValues / onSerialize:
+    // both positional and named values are copied before the hook, independently
+    // of the API widget serializer. Graph persistence invokes this synchronously.
+    serialize() {
+        const persisted = this.widgets.filter(w => w.serialize !== false);
+        const data = {
+            widgets_values: persisted.map(w => w.value ?? null),
+            widgets_values_named: Object.fromEntries(persisted.map(w => [w.name, w.value ?? null])),
+        };
+        this.onSerialize?.(data);
+        return data;
+    }
+    w(name) { return this.widgets.find(w => w.name === name); }
+    change(name, value) {
+        const w = this.w(name);
+        w.value = value;
+        w.callback(value);
+    }
+}
+extension.beforeRegisterNodeDef(FakeNode, { name: "OpalFruitModularPromptConstruction" });
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const response = data => ({ ok: true, json: async () => data });
+const data = (mode, rename = "Golden Hour") => ({
+    libraries: ["default", "other"],
+    categories: ["lighting"],
+    subcategories: ["natural"],
+    collections: [mode === "wildcard" ? "daylight.txt" : "daylight.yaml"],
+    presets: mode === "preset" ? [{ id: "golden-hour", name: rename }] : [],
+    error: "",
+});
+function createNode() {
+    const node = new FakeNode();
+    node.onNodeCreated();
+    return node;
+}
+
+test("mode visibility, cascades, separate collections, and refresh", async () => {
+    let calls = 0;
+    handler = async url => {
+        calls++;
+        return response(data(url.searchParams.get("mode")));
+    };
+    const node = createNode();
+    await tick();
+    assert.equal(calls, 0);
+    assert.equal(node.w("manual_text").hidden, true);
+    node.change("mode", "text");
+    node.change("manual_text", "keep me");
+    assert.equal(node.w("manual_text").hidden, false);
+    node.change("mode", "wildcard");
+    await tick();
+    node.change("category", "lighting");
+    node.change("subcategory", "natural");
+    node.change("wildcard_collection", "daylight.txt");
+    await tick();
+    assert.equal(node.w("preset_collection").hidden, true);
+    node.change("mode", "preset");
+    node.change("preset_collection", "daylight.yaml");
+    node.change("preset_id", "golden-hour");
+    await tick();
+    assert.equal(node.w("preset_id").options.getOptionLabel("golden-hour"), "Golden Hour");
+    node.change("mode", "wildcard");
+    assert.equal(node.w("wildcard_collection").value, "daylight.txt");
+    assert.equal(node.w("preset_id").value, "golden-hour");
+    node.change("mode", "preset");
+    assert.equal(node.w("preset_collection").value, "daylight.yaml");
+    assert.equal(node.w("manual_text").value, "keep me");
+    await tick();
+    const before = calls;
+    node.w("Refresh").callback();
+    await tick();
+    assert.equal(calls, before + 1);
+    node.change("library", "other");
+    for (const name of ["category", "subcategory", "wildcard_collection", "preset_collection", "preset_id"])
+        assert.equal(node.w(name).value, "");
+    assert.equal(node.w("Refresh").serialize, false);
+    assert.equal(node.w("Library status").options.serialize, false);
+});
+
+test("restore preserves invalid ID and refresh updates renamed display label", async () => {
+    let missing = true;
+    handler = async () => response({ ...data("preset", "Renamed"), presets: missing ? [] : [
+        { id: "golden-hour", name: "Renamed" },
+    ] });
+    const node = createNode();
+    node.onConfigure({ mode: "preset", category: "lighting", subcategory: "natural",
+        preset_collection: "daylight.yaml", preset_id: "golden-hour",
+        wildcard_collection: "daylight.txt" });
+    await tick();
+    assert.equal(node.w("preset_id").value, "golden-hour");
+    assert.match(node.w("preset_id").options.getOptionLabel("golden-hour"), /Missing/);
+    assert.match(node.w("Library status").value, /Missing/);
+    missing = false;
+    node.w("Refresh").callback();
+    await tick();
+    assert.equal(node.w("preset_id").value, "golden-hour");
+    assert.equal(node.w("preset_id").options.getOptionLabel("golden-hour"), "Renamed");
+    assert.equal(node.w("wildcard_collection").value, "daylight.txt");
+    assert.equal(node.w("Library status").hidden, true);
+});
+
+test("out-of-order responses cannot overwrite latest choices", async () => {
+    const pending = [];
+    handler = url => new Promise(resolve => pending.push([url, resolve]));
+    const node = createNode();
+    await tick();
+    node.change("mode", "wildcard");
+    node.change("mode", "preset");
+    assert.equal(pending.length, 2);
+    pending[1][1](response(data("preset")));
+    await tick();
+    pending[0][1](response({ ...data("wildcard"), libraries: ["stale"] }));
+    await tick();
+    assert.deepEqual(node.w("library").options.values, ["", "default", "other"]);
+    handler = async () => ({ ok: false, status: 503 });
+    node.w("Refresh").callback();
+    await tick();
+    assert.match(node.w("Library status").value, /503/);
+    node.change("mode", "off");
+    assert.equal(node.w("Library status").hidden, true);
+});
+
+test("socket-only inputs, mode buttons, compact layout and persistence", async () => {
+    handler = async url => response(data(url.searchParams.get("mode")));
+    const node = createNode();
+    await tick();
+    assert.deepEqual(node.inputs.map(i => [i.name, i.type]), [["prompt_in", "STRING"], ["seed_in", "INT"]]);
+    assert.equal(node.w("prompt_in"), undefined);
+    assert.equal(node.w("seed_in"), undefined);
+    assert.equal(node.w("mode").hidden, true);
+    const row = node.w("MPC mode buttons");
+    assert.equal(row.options.serialize, false);
+    assert.equal(row.serialize, false);
+    assert.equal(row.options.getMinHeight(), 28);
+    assert.equal(row.options.getMaxHeight(), 28);
+    assert.equal(node.widgets.indexOf(row), node.widgets.indexOf(node.w("mode")) + 1);
+    const buttons = row.element.children;
+    assert.deepEqual(buttons.map(b => b.textContent), ["Off", "Text", "Wildcard", "Preset"]);
+    const pressed = () => buttons.map(b => b.attributes["aria-pressed"]);
+    assert.deepEqual(pressed(), ["true", "false", "false", "false"]);
+    const compactHeight = node.size[1];
+    buttons[0].click();
+    assert.equal(node.version, undefined);
+    buttons[1].click();
+    assert.equal(node.version, 1);
+    assert.equal(node.w("mode").value, "text");
+    assert.deepEqual(pressed(), ["false", "true", "false", "false"]);
+    assert.ok(node.size[1] > compactHeight);
+    node.change("manual_text", "retained text");
+    buttons[0].click();
+    assert.equal(node.size[1], compactHeight);
+    buttons[2].click();
+    await tick();
+    assert.equal(node.w("wildcard_collection").hidden, false);
+    buttons[3].click();
+    await tick();
+    assert.deepEqual(pressed(), ["false", "false", "false", "true"]);
+    const saved = node.serialize();
+    assert.equal(saved.widgets_values[0], "preset");
+    assert.equal(saved.widgets_values_named.mode, "preset");
+    assert.equal(saved.widgets_values_named.manual_text, "retained text");
+    assert.equal(Object.hasOwn(saved.widgets_values_named, "MPC mode buttons"), false);
+    assert.equal(Object.hasOwn(saved.widgets_values_named, "seed_in"), false);
+    assert.equal(Object.hasOwn(saved.widgets_values_named, "prompt_in"), false);
+    const restored = createNode();
+    restored.onConfigure(saved.widgets_values_named);
+    await tick();
+    assert.equal(restored.w("MPC mode buttons").element.children[3].attributes["aria-pressed"], "true");
+    assert.equal(restored.w("manual_text").value, "retained text");
+});
+
+test("native mode widget setValue is used when available", async () => {
+    const node = new FakeNode();
+    const mode = node.w("mode");
+    let called = 0;
+    mode.setValue = (value, options) => {
+        assert.equal(options.node, node);
+        called++;
+        node.change("mode", value);
+    };
+    node.onNodeCreated();
+    await tick();
+    node.w("MPC mode buttons").element.children[1].click();
+    assert.equal(called, 1);
+    assert.equal(mode.value, "text");
+    assert.equal(node.w("manual_text").hidden, false);
+    await tick();
+});
+
+test("empty inventories, endpoint errors and fallbacks retain current values", async () => {
+    const node = createNode();
+    handler = async () => response({ ...data("preset"), libraries: [], error: "Missing root" });
+    node.onConfigure({ mode: "preset", library: "", category: "", subcategory: "", preset_id: "" });
+    await tick();
+    assert.equal(node.w("Library status").value, "Missing root");
+    assert.equal(node.w("library").options.getOptionLabel(""), "(select)");
+    handler = async () => response({ ...data("preset"), libraries: [] });
+    node.w("Refresh").callback();
+    await tick();
+    assert.equal(node.w("Library status").value, "No libraries found");
+    handler = async () => response({ ...data("preset"), collections: [], presets: [] });
+    node.onConfigure({ library: "default", category: "lighting", subcategory: "natural" });
+    await tick();
+    assert.equal(node.w("Library status").value, "No collections found");
+    handler = async () => { throw new Error("offline"); };
+    node.w("Refresh").callback();
+    await tick();
+    assert.match(node.w("Library status").value, /offline/);
+    handler = async () => response({ ...data("preset"), presets: [{ id: "golden-hour" }] });
+    node.w("Refresh").callback();
+    await tick();
+    assert.equal(node.w("preset_id").options.getOptionLabel("golden-hour"), "golden-hour");
+});
+
+test("standalone instances remain isolated and stale failed requests are ignored", async () => {
+    const pending = [];
+    handler = url => new Promise((resolve, reject) => pending.push({ url, resolve, reject }));
+    const first = createNode(), second = createNode();
+    await tick();
+    first.change("mode", "wildcard");
+    second.change("mode", "preset");
+    first.change("mode", "off");
+    pending[1].resolve(response(data("preset")));
+    pending[0].reject(new Error("stale failure"));
+    await tick();
+    assert.equal(first.w("Library status").hidden, true);
+    assert.equal(second.w("Library status").hidden, true); // default library is valid; no selection required
+    assert.deepEqual(second.w("preset_collection").options.values, ["", "daylight.yaml"]);
+    assert.equal(first.w("preset_collection").value, "");
+    assert.equal(second.w("mode").value, "preset");
+});
+
+test("unrelated node definition and repeated installation are unchanged", async () => {
+    class Unrelated {}
+    extension.beforeRegisterNodeDef(Unrelated, { name: "SomethingElse" });
+    assert.equal(Unrelated.prototype.onNodeCreated, undefined);
+    const node = createNode();
+    const count = node.widgets.length;
+    node.onNodeCreated();
+    assert.equal(node.widgets.length, count);
+    await tick();
+});
+
+test("incomplete nodes are ignored", async () => {
+    const incomplete = new FakeNode();
+    incomplete.widgets = incomplete.widgets.filter(w => w.name !== "mode");
+    incomplete.onNodeCreated();
+    assert.equal(incomplete.w("Refresh"), undefined);
+    await tick();
+});

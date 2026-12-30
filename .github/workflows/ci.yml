@@ -27,7 +27,33 @@ jobs:
           cache-dependency-path: requirements.txt
 
       - name: Install dependencies
-        run: python -m pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt "coverage>=7.6,<8"
 
       - name: Run unit tests
-        run: python -m unittest discover -s tests -v
+        run: python -m coverage run --branch --include="*/nodes/modular_prompt.py" -m unittest discover -s tests -v
+      - name: Enforce MPC Python statement and branch coverage
+        run: |
+          python -m coverage report -m
+          python -m coverage json -o mpc-coverage.json
+          python -c 'import json; s = json.load(open("mpc-coverage.json"))["totals"]; print(s); assert s["covered_lines"] / s["num_statements"] >= 0.90; assert s["covered_branches"] / s["num_branches"] >= 0.90'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Run MPC frontend contract tests
+        run: |
+          node --input-type=module --check < web/mpc.js
+          node --test --experimental-test-coverage --test-coverage-include="web/mpc.js" --test-coverage-lines=90 --test-coverage-branches=90 tests/test_mpc_frontend.mjs
+
+  windows-mpc:
+    name: MPC Windows filesystem tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_modular_prompt.py -v
