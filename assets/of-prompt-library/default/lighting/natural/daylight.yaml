@@ -1,0 +1,19 @@
+- id: golden-hour
+  name: Golden Hour
+  prompt: "Warm, low-angle sunlight with soft elongated shadows."
+
+- id: overcast
+  name: Overcast
+  prompt: "Soft, diffused daylight beneath an overcast sky."
+
+- id: direct-sunlight
+  name: Direct Sunlight
+  prompt: "Bright, direct sunlight casting crisp, defined shadows."
+
+- id: open-shade
+  name: Open Shade
+  prompt: "Cool, even daylight in open shade with gentle tonal transitions."
+
+- id: dappled-sunlight
+  name: Dappled Sunlight
+  prompt: "Filtered sunlight creating irregular patches of light and soft shadow."
