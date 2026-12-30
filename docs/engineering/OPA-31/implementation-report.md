@@ -60,3 +60,42 @@ On the user's ComfyUI 0.50.0 installation, record the actual frontend version (t
 5. Chain seven instances in the agreed order; verify mixed modes, formatting, reservations and existing downstream LoRA trigger injection, then generate using Krea 2.
 
 Independent code review and CI are pending. OPA-31 is not Done.
+
+## Remediation execution — 2026-12-30
+
+This section supersedes the earlier delivery status and historical coverage figures. Remediation brief: `99c5c4ee0aa94f1aeee8b98907acc27904753933`. Original reviewed implementation HEAD: `bd5da0764601cccafbeafbe8ca57779df594db30`. Remediation code, tests, CI and diagnostic workflow commit: `efd48302cf50b4377da47b685e465d0fc2e94bfc`. PR #7 stays open, OPA-31 stays In Progress. **Partial remediation; frontend feasibility gate blocked, no approval or closure claimed.**
+
+| Finding | Status and evidence |
+| --- | --- |
+| H-01 | Blocked on real-host feasibility. Pinned frontend `promotedInputWidget.ts:82–94` and `adoptPromotedWidgetValue.ts:7–11` explicitly keep host state separate; changing parent mode does not trigger MPC's inner callback. Source-shaped reproduction: host wildcard, inner off, library hidden, 0 requests. Two diagnostic workflows and manual procedure supplied; no speculative shared-state or private-API workaround adopted. |
+| H-02 | Open. `ExecutableNodeDTO.ts:179–190,240–246,277–286` resolves promoted host literals; `executionUtil.ts:132–165` overrides the inner serialized value; `LGraphNode.ts:259–273` saves raw widget values. Source-shaped reproduction confirms no rejection of rounded promoted literal. Direct serializer boundary tests cover 2^53−1, 2^53, 2^53+1; existing Python tests cover exact uint64 and wrap. Real queue, save/reload and exact API/linked paths remain unverified. Public seed range unchanged. |
+| M-01 | Implemented, pending independent review. Before fix, 500 nested sequence delimiters raised bare RecursionError under PyYAML 6.0.3. Explicitly convert to collection-named ValueError with flat-schema advice; regression covers active preset execution, discovery error and subsequent restored valid file. No arbitrary nesting cap introduced. |
+| L-01 | Implemented, pending independent review and native Windows run. Discovery now checks `stat.FILE_ATTRIBUTE_HIDDEN` when the stat result exposes native attributes, after existing component/link checks; disappearing child skipped. Linux mocked attribute test and existing dot-hidden/non-Windows tests pass. Native Windows attrib +h test included and Windows CI job added; not run locally. README clarifies discovery semantics; execution containment unchanged. |
+| M-02 | Partially implemented. Native V8 instrumentation loads the actual unmodified JS module; host imports alone are mocked by Node registerHooks. Additional direct tests cover empty/error states, independent instances, stale failed responses, serializer delegation and unsafe boundary cases. Both H findings deliberately reproduce as TODO failures; they are not acceptance tests or resolved regressions. CI enforces separate 90% statement/line and branch minimums. |
+
+### Host gate and diagnostics
+
+No runnable real ComfyUI host was available in the Linux workspace (no host installation or importable comfy_api; six existing integration checks skipped). Official target source inspected, including [native PreviewAny](https://github.com/Comfy-Org/ComfyUI/blob/v0.50.0/comfy_extras/nodes_preview_any.py), frontend [promoted combo example](https://github.com/Comfy-Org/ComfyUI_frontend/blob/v1.62.3/browser_tests/assets/subgraphs/subgraph-dynamic-combo-promoted-child.json) and [promoted INT example](https://github.com/Comfy-Org/ComfyUI_frontend/blob/v1.62.3/browser_tests/assets/subgraphs/subgraph-promoted-int-text-with-primitives.json). The actual deployed frontend version is not verified. [Lighting diagnostic procedure](lighting-diagnostic.md), [direct workflow](lighting-direct-diagnostic.json) and [two-instance promoted workflow](lighting-promoted-diagnostic.json) are prepared; local JSON and link-reference checks passed but import, slot metadata and promotion behaviour are not verified. The procedure includes a manual reconstruction fallback and exact decimal-string API diagnostic. No GPU/model needed. H-01 and H-02 remain blocking; no production frontend changes were made in this pass. Do not infer that a passing mocked suite or CI establishes live acceptance.
+
+### Actual remediation results
+
+Linux Python 3.12.16, PyYAML 6.0.3, Pillow 13.0.0, Node v24.24.0, coverage.py 7.18.1. Declared runtime dependencies satisfied. Python coverage dependency is CI/test-only, not a runtime requirement.
+
+| Command | Observed result |
+| --- | --- |
+| `python -m unittest discover -s tests -v` | 64 run, 62 passed, 2 Windows-only skips, 0 failures/errors |
+| `python -m coverage run --branch --include='*/nodes/modular_prompt.py' -m unittest discover -s tests -q` | Same 64/62/2; no failures/errors |
+| `python -m coverage report -m` and `python -m coverage json` | MPC statements 201/205 = **98.05%**; branches 85/88 = **96.59%** (combined 97.61%). Missing lines 46, 64–66, 270; missing branch arcs 45→46, 200→202, 269→270. |
+| `node --input-type=module --check < web/mpc.js` | Passed |
+| `node --test --experimental-test-coverage --test-coverage-include='web/mpc.js' --test-coverage-lines=90 --test-coverage-branches=90 tests/test_mpc_frontend.mjs` | 10 tests, 8 passed, 2 intentional TODO failures (H-01/H-02), 0 ordinary failures/skips; lines **100%**, branches **96.30%**, functions **96.15%**. Both minimum and target met for measured module, but known promotion defects remain. |
+| `python -m unittest discover -s tests -p 'comfy_integration_check*.py' -v` | Six skipped: real host absent |
+| `python -m pip wheel --no-deps --no-build-isolation -w /tmp/opa31-wheel .` | Built wheel; verified packaged nodes/modular_prompt.py and web/mpc.js; existing setuptools namespace warning for web persists |
+| Offline workflow checks | Both JSON files parsed; top-level and nested link references consistent; two host instances reference the same definition. No live import claim. |
+
+Existing node registration and regression tests pass as part of the full suite; the previous nodes, frontend implementation, runtime library and fixture files were unchanged. No new runtime dependency, no change to public MPC contract or production content.
+
+### Remaining acceptance gates
+
+- Native Windows CI and updated Linux CI results must be checked for the pushed revision. 
+- Run the lighting host procedure, establish the supported per-instance configuration mechanism and effective seed serialization guard, remediate H-01/H-02, turn the reproduction tests into passing regressions, and obtain independent re-review of all findings.
+- Only after review passes, move OPA-31 to Validation. Complete actual lighting reference, seven-module positive prompt and Krea 2 generation tests, recording real versions and evidence. No merge/release or issue closure in this pass.
