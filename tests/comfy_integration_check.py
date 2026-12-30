@@ -129,13 +129,13 @@ class ContactSheetIntegrationTests(unittest.TestCase):
         sys.modules[spec.name] = module
         self.addCleanup(sys.modules.pop, spec.name)
         spec.loader.exec_module(module)
-        self.assertEqual(len(module.NODE_CLASS_MAPPINGS), 3)
+        self.assertEqual(len(module.NODE_CLASS_MAPPINGS), 4)
         self.assertEqual(
             module.NODE_CLASS_MAPPINGS.keys(), module.NODE_DISPLAY_NAME_MAPPINGS.keys()
         )
         for node in module.NODE_CLASS_MAPPINGS.values():
             self.assertTrue(callable(getattr(node(), node.FUNCTION)))
-            self.assertIn(node.CATEGORY, ("OpalFruit/YAML", "OpalFruit/Image"))
+            self.assertIn(node.CATEGORY, ("OpalFruit/YAML", "OpalFruit/Image", "OpalFruit/Prompt"))
 
 
 if __name__ == "__main__":

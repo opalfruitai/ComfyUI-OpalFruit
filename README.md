@@ -13,6 +13,7 @@ No models, no GPU code, and no external controller are required. It works with a
 | YAML Expression Loader | Reads a YAML file of named prompts and hands each one to a loop, plus a seed | `OpalFruit/YAML` |
 | YAML Expression Extractor | Takes one item from that list and splits it into the `expression` and `prompt` strings your generation nodes consume | `OpalFruit/YAML` |
 | Image Contact Sheet | Stitches every image in a folder into a single labelled grid PNG, handy as a "look at all my results" page | `OpalFruit/Image` |
+| Modular Prompt Construction (OpalFruit) | Appends one optional prompt paragraph from text, a seeded wildcard or a named preset | `OpalFruit/Prompt` |
 
 The two YAML nodes work together as a prompt loop. The Image Contact Sheet is completely independent — you can use it on its own or at the end of any workflow.
 
@@ -26,9 +27,62 @@ The two YAML nodes work together as a prompt loop. The Image Contact Sheet is co
    python -m pip install -r /absolute/path/to/ComfyUI/custom_nodes/ComfyUI-OpalFruit/requirements.txt
    ```
 
-4. Restart ComfyUI Desktop and search the UI for "YAML Expression Loader", "YAML Expression Extractor", or "Image Contact Sheet".
+4. Restart ComfyUI Desktop and search the UI for "YAML Expression Loader", "YAML Expression Extractor", "Image Contact Sheet", or "Modular Prompt Construction (OpalFruit)".
 
 **Requirements:** Python 3.11+, PyYAML 6.0.3+, Pillow 10.0.0+. ComfyUI itself is the host (it ships the node plumbing); you only install the two Python packages above. The engine tests need no ComfyUI at all; the V3 node unit tests run against a small stand-in when the host is absent, while the separate integration check needs the host's own `comfy_api` — see [Tests](#tests). The contact sheet's `image_directory` input takes a plain path: a relative value is resolved against ComfyUI's configured output directory (and is kept inside it), while an absolute path — including one with `~` — is used as-is, even when it points outside that directory. The YAML Expression Loader instead uses a dropdown that selects from the configured `input/yaml/` directory — see [Catalogue file selection](#catalogue-file-selection) below.
+
+## Node: Modular Prompt Construction (OpalFruit)
+
+MPC builds a prompt by chaining small modules, each with the same `prompt_in` / `seed_in` inputs and `prompt_out` / `seed_out` outputs. Use seven instances for subject, wardrobe, action, environment, composition, lighting and aesthetic, in that order. No final assembler or external node pack is required.
+
+### Modes
+
+- **off**: passes the prompt through unchanged.
+- **text**: appends manual text, if nonempty.
+- **wildcard**: selects one TXT entry using the incoming seed.
+- **preset**: selects an explicit YAML entry by its stable ID (the dropdown shows its display name).
+
+Every successful node advances the incoming seed by 100, wrapping modulo 2⁶⁴, even in off mode. A contribution is stripped at its edges and separated from a nonempty incoming prompt with two newlines. An empty contribution preserves the incoming prompt exactly. The node does not inject LoRA triggers or alter the sampler seed.
+
+### Library layout
+
+Create `of-prompt-library` under ComfyUI's configured **user directory** (the value returned by `folder_paths.get_user_directory()`). For example:
+
+```text
+of-prompt-library/
+  default/
+    lighting/
+      natural/
+        daylight.txt
+        daylight.yaml
+```
+
+The repository's `assets/of-prompt-library/` contains a small development fixture. Copy it to the configured user directory if you want to try the example; it is never a runtime fallback. The node only reads the user library and does not create or update it. Additional namespaces have no inheritance or fallback behaviour.
+
+TXT files are UTF-8 (optional BOM), one contribution per line. Empty lines and full-line comments starting with `#` after whitespace are ignored. Inline `#`, internal whitespace, entry order and duplicates are preserved.
+
+```text
+# Lighting
+Warm, low-angle sunlight with soft elongated shadows.
+Soft, diffused daylight beneath an overcast sky.
+```
+
+YAML files are UTF-8 (optional BOM), a nonempty list of entries with exactly three nonempty string fields. IDs must be unique lowercase kebab-case; names must be unique in the collection. Multiline prompts are allowed.
+
+```yaml
+- id: golden-hour
+  name: Golden Hour
+  prompt: Warm, low-angle sunlight with soft elongated shadows.
+- id: overcast
+  name: Overcast
+  prompt: Soft, diffused daylight beneath an overcast sky.
+```
+
+Choose wildcard or preset, then library, category, subcategory and collection; in preset mode choose the preset. The node retains the independent TXT/YAML selections when switching modes and clears dependent selections when changing their parent. Refresh re-reads the inventory without replacing a stale choice. The backend rejects missing selections and malformed files when the active node is queued. No recursive/nested collections, symlinks or hidden dot-prefixed names are supported. File-backed output is invalidated when the active collection bytes change.
+
+### Seed precision and host validation
+
+The backend supports the full unsigned 64-bit range (0 through 2⁶⁴−1). Native browser numeric widgets use JavaScript Numbers, so a direct unsafe integer is rejected by the extension's prompt-serialization guard rather than intentionally queued rounded. Use an exact linked backend INT for larger seeds; a direct API prompt can supply an exact decimal string for the host's INT conversion. ComfyUI 0.50.0 / pinned frontend 1.62.3 integration, promoted-widget behaviour and exact workflow serialization still require live-host acceptance testing; see the [OPA-31 implementation report](docs/engineering/OPA-31/implementation-report.md).
 
 ## Node: YAML Expression Loader
 

@@ -16,3 +16,6 @@ dependencies = {file = ["requirements.txt"]}
 [tool.setuptools]
 packages = ["comfyui_opalfruit", "comfyui_opalfruit.nodes"]
 package-dir = {comfyui_opalfruit = "."}
+
+[tool.setuptools.package-data]
+comfyui_opalfruit = ["web/*.js"]
