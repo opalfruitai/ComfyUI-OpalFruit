@@ -173,6 +173,67 @@ class MPCTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "existing preset ID"):
             self.run_mode("preset", preset_id="stale")
 
+    def test_embellishment_normalization(self):
+        cases = (
+            ("", ""),
+            ("  \t\n ", ""),
+            (" . . . \n!?; ", ""),
+            ("A gold necklace", "A gold necklace."),
+            ("A gold necklace.", "A gold necklace."),
+            ("A necklace. Matching earrings!", "A necklace. Matching earrings!"),
+            ("  A   necklace\r\n\nMatching\t earrings  ", "A necklace. Matching earrings."),
+            ("Soft light . . .  Crisp shadows?!", "Soft light. Crisp shadows!"),
+            ("Soft light!!!\nCrisp shadows??", "Soft light! Crisp shadows?"),
+            ("Soft light,,\nCrisp shadows;\nA halo:", "Soft light. Crisp shadows. A halo."),
+            ("Texture,, finely woven", "Texture, finely woven."),
+            ("A glow…", "A glow…"),
+            ('An inscription: "Stay curious!"', 'An inscription: "Stay curious!"'),
+            ("At .5 seconds, f/2.8 and U.S. markings", "At .5 seconds, f/2.8 and U.S. markings."),
+        )
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(mpc.normalize_embellishment(raw), expected)
+        with self.assertRaisesRegex(ValueError, "Embellishment must be text"):
+            mpc.normalize_embellishment(None)
+
+    def test_embellishment_preserves_preset_and_paragraph_boundary(self):
+        original_bytes = self.yaml.read_bytes()
+        original = self.run_mode("preset", prompt_in="Subject  \n", seed_in=37)
+        for empty in ("", "  \n", " ... "):
+            self.assertEqual(self.run_mode("preset", prompt_in="Subject  \n",
+                                           seed_in=37, embellishment=empty), original)
+        for text, suffix in (("Golden rim light", "Golden rim light."),
+                             ("  A soft halo\nDefined shadows! ", "A soft halo. Defined shadows!")):
+            result = self.run_mode("preset", prompt_in="Subject  \n",
+                                   seed_in=37, embellishment=text)
+            self.assertEqual(result, (original[0] + " " + suffix, original[1]))
+        self.assertEqual(self.yaml.read_bytes(), original_bytes)
+        # Authoring text remains intact even at atypical boundaries.
+        for base, expected in (("A golden  glow", "A golden  glow. Soft shadows."),
+                               ("A golden glow.", "A golden glow. Soft shadows."),
+                               ("A golden glow:", "A golden glow: Soft shadows."),
+                               ('A sign: "Glow!"', 'A sign: "Glow!" Soft shadows.'),
+                               ("A golden glow…", "A golden glow… Soft shadows."),
+                               ("A golden glow\n  from the left", "A golden glow\n  from the left. Soft shadows.")):
+            self.assertEqual(mpc.embellish_preset(base, "Soft shadows"), expected)
+        self.assertEqual(mpc.embellish_preset("  Original  \n", ""), "  Original  \n")
+        with self.assertRaisesRegex(ValueError, "existing preset ID"):
+            self.run_mode("preset", preset_id="missing", embellishment="extra")
+
+    def test_embellishment_mode_and_seed_isolation(self):
+        for mode in ("off", "text", "wildcard"):
+            baseline = self.run_mode(mode, manual_text="Original", seed_in=37)
+            # The inactive field is not even validated or normalized.
+            with patch.object(mpc, "normalize_embellishment", side_effect=AssertionError("inactive")):
+                self.assertEqual(self.run_mode(mode, manual_text="Original", seed_in=37,
+                                               embellishment="Extra"), baseline)
+        baseline = self.run_mode("preset", seed_in=mpc.MAX_SEED, preset_id="overcast")
+        embellished = self.run_mode("preset", seed_in=mpc.MAX_SEED,
+                                    preset_id="overcast", embellishment="Gentle haze")
+        self.assertEqual(embellished, (baseline[0] + " Gentle haze.", 99))
+        self.assertEqual(self.run_mode("wildcard", seed_in=99, prompt_in=baseline[0])[0].split("\n\n")[-1],
+                         self.run_mode("wildcard", seed_in=99, prompt_in=embellished[0])[0].split("\n\n")[-1])
+
     def test_seed_bounds(self):
         for mode in mpc.MODES:
             for seed in (0, 2**53 + 1, mpc.MAX_SEED - 100, mpc.MAX_SEED):
@@ -261,6 +322,12 @@ class MPCTests(unittest.TestCase):
         self.assertEqual(schema["required"]["seed_in"][1]["max"], 2**64 - 1)
         self.assertEqual(schema["required"]["mode"][0], list(mpc.MODES))
         self.assertEqual(schema["optional"]["library"][1]["default"], "default")
+        self.assertEqual(list(schema["optional"]), ["manual_text", *mpc.SELECTORS, "embellishment"])
+        self.assertEqual(schema["optional"]["embellishment"], ("STRING", {
+            "default": "", "multiline": True, "display_name": "Embellishment",
+            "placeholder": "Embellishment", "dynamicPrompts": False}))
+        # Legacy API inputs omit the optional field entirely.
+        self.assertEqual(node().construct(mode="preset", **self.config), self.run_mode("preset"))
         self.assertEqual(node.RETURN_TYPES, ("STRING", "INT"))
         self.assertEqual(node.RETURN_NAMES, ("prompt_out", "seed_out"))
         self.assertTrue(node.VALIDATE_INPUTS(category="arbitrary"))

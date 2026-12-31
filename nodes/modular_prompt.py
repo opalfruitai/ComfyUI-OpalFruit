@@ -186,10 +186,47 @@ def append_paragraph(prompt_in, contribution):
     return prompt_in.rstrip() + "\n\n" + contribution
 
 
+# Preserve closing quotes/brackets when checking for an existing sentence end.
+_SENTENCE_END = re.compile(r"""[.!?…]["'”’)\]}]*$""")
+_PRESET_BOUNDARY = re.compile(r"""[.!?…,;:]["'”’)\]}]*$""")
+_REPEATED_MARKS = re.compile(r"""[.!?…,;:]{2,}(?=["'”’)\]}]*(?:\s|$))""")
+_SPACE_BEFORE_MARK = re.compile(r"""\s+([.!?…,;:])(?=\s|[.!?…,;:"'”’)\]}]|$)""")
+
+
+def normalize_embellishment(text):
+    """Turn nonblank detail lines into a single, punctuation-safe sentence sequence."""
+    if not isinstance(text, str):
+        raise ValueError("MPC Embellishment must be text.")
+    sentences = []
+    for raw in text.splitlines():
+        line = " ".join(raw.split())
+        line = _SPACE_BEFORE_MARK.sub(r"\1", line).rstrip(",;:")
+        if not line.strip(" .!?…"):
+            continue
+        line = _REPEATED_MARKS.sub(
+            lambda match: match.group().rstrip(",;:")[-1]
+            if match.group().rstrip(",;:") else match.group()[-1], line)
+        if not _SENTENCE_END.search(line):
+            line += "."
+        sentences.append(line)
+    return " ".join(sentences)
+
+
+def embellish_preset(preset, embellishment):
+    extra = normalize_embellishment(embellishment)
+    if not extra:
+        return preset
+    # Preserve all authored preset text, apart from the existing edge trim.
+    # A trailing comma/colon/semicolon is an intentional continuation.
+    base = preset.rstrip()
+    separator = " " if _PRESET_BOUNDARY.search(base) else ". "
+    return base + separator + extra
+
+
 def construct_prompt(prompt_in="", seed_in=0, mode="off", manual_text="",
                      library="default", category="", subcategory="",
                      wildcard_collection="", preset_collection="", preset_id="",
-                     *, root=None):
+                     embellishment="", *, root=None):
     if type(seed_in) is not int or not 0 <= seed_in <= MAX_SEED:
         raise ValueError(f"MPC seed must be an integer between 0 and {MAX_SEED}.")
     if mode == "off":
@@ -207,7 +244,7 @@ def construct_prompt(prompt_in="", seed_in=0, mode="off", manual_text="",
             selected = next((entry for entry in entries if entry["id"] == preset_id), None)
             if selected is None:
                 raise ValueError(f"MPC collection {collection!r}: select an existing preset ID; got {preset_id!r}.")
-            contribution = selected["prompt"]
+            contribution = embellish_preset(selected["prompt"], embellishment)
     else:
         raise ValueError(f"Unknown MPC mode: {mode!r}")
     return append_paragraph(prompt_in, contribution), (seed_in + 100) % (MAX_SEED + 1)
@@ -231,6 +268,11 @@ class ModularPromptConstruction:
             "manual_text": ("STRING", {"default": "", "multiline": True}),
             "library": (["default", ""], {"default": "default"}),
             **{name: ([""], {"default": ""}) for name in SELECTORS[1:]},
+            # Append to the schema: preserve existing positional workflow values.
+            "embellishment": ("STRING", {"default": "", "multiline": True,
+                                         "display_name": "Embellishment",
+                                         "placeholder": "Embellishment",
+                                         "dynamicPrompts": False}),
         }}
 
     @classmethod

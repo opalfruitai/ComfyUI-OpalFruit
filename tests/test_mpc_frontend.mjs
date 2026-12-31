@@ -30,6 +30,7 @@ try {
 const initial = {
     mode: "off", manual_text: "", library: "default",
     category: "", subcategory: "", wildcard_collection: "", preset_collection: "", preset_id: "",
+    embellishment: "",
 };
 class FakeElement {
     constructor() { this.style = {}; this.children = []; this.attributes = {}; this.listeners = {}; }
@@ -60,7 +61,7 @@ class FakeNode {
     setDirtyCanvas() {}
     computeSize() {
         return [300, 40 + this.widgets.filter(w => !w.hidden)
-            .reduce((height, w) => height + (w.options.getMinHeight?.() ?? (w.name === "manual_text" ? 100 : 20)), 0)];
+            .reduce((height, w) => height + (w.options.getMinHeight?.() ?? (["manual_text", "embellishment"].includes(w.name) ? 100 : 20)), 0)];
     }
     setSize(size) { this.size = size; }
     onConfigure(values) {
@@ -143,6 +144,75 @@ test("mode visibility, cascades, separate collections, and refresh", async () =>
         assert.equal(node.w(name).value, "");
     assert.equal(node.w("Refresh").serialize, false);
     assert.equal(node.w("Library status").options.serialize, false);
+});
+
+test("embellishment is preset-only, independent, retained and persisted", async () => {
+    let calls = 0;
+    handler = async url => {
+        calls++;
+        const inventory = data(url.searchParams.get("mode"));
+        if (url.searchParams.get("mode") === "preset")
+            inventory.presets.push({ id: "overcast", name: "Overcast" });
+        return response(inventory);
+    };
+    const node = createNode();
+    await tick();
+    assert.equal(node.w("embellishment").value, "");
+    assert.equal(node.w("embellishment").hidden, true);
+    const offHeight = node.size[1];
+    node.change("mode", "preset");
+    node.change("category", "lighting");
+    node.change("subcategory", "natural");
+    node.change("preset_collection", "daylight.yaml");
+    node.change("preset_id", "golden-hour");
+    await tick();
+    assert.equal(node.w("embellishment").hidden, false);
+    assert.ok(node.size[1] > offHeight);
+    const before = calls;
+    node.change("embellishment", "Soft halo\n  Rim light");
+    await tick();
+    assert.equal(calls, before);
+    assert.equal(node.w("preset_id").value, "golden-hour");
+    node.change("preset_id", "overcast");
+    await tick();
+    node.w("Refresh").callback();
+    await tick();
+    assert.equal(node.w("embellishment").value, "Soft halo\n  Rim light");
+    for (const mode of ["text", "wildcard", "off"]) {
+        node.change("mode", mode);
+        await tick();
+        assert.equal(node.w("embellishment").hidden, true);
+        assert.equal(node.w("embellishment").value, "Soft halo\n  Rim light");
+    }
+    assert.equal(node.size[1], offHeight);
+    node.change("mode", "preset");
+    await tick();
+    assert.equal(node.w("preset_id").value, "overcast");
+    assert.equal(node.w("embellishment").hidden, false);
+    const saved = node.serialize();
+    assert.equal(saved.widgets_values.at(-1), "Soft halo\n  Rim light");
+    assert.equal(saved.widgets_values_named.embellishment, "Soft halo\n  Rim light");
+    const restored = createNode();
+    restored.onConfigure(saved.widgets_values_named);
+    await tick();
+    assert.equal(restored.w("embellishment").value, "Soft halo\n  Rim light");
+    assert.equal(restored.w("embellishment").hidden, false);
+    assert.equal(restored.w("preset_id").value, "overcast");
+    // v0.2.0 positional workflow values retain their order; absent tail defaults.
+    const legacy = createNode();
+    const oldValues = saved.widgets_values.slice(0, -1);
+    const legacyNames = ["mode", "manual_text", "library", "category", "subcategory",
+        "wildcard_collection", "preset_collection", "preset_id"];
+    assert.deepEqual(oldValues, legacyNames.map(name => saved.widgets_values_named[name]));
+    legacy.onConfigure(Object.fromEntries(legacyNames.map((name, index) => [name, oldValues[index]])));
+    await tick();
+    assert.equal(legacy.w("embellishment").value, "");
+    assert.equal(legacy.w("embellishment").hidden, false);
+    assert.equal(legacy.w("preset_id").value, "overcast");
+    node.change("library", "other");
+    assert.equal(node.w("preset_id").value, "");
+    assert.equal(node.w("embellishment").value, "Soft halo\n  Rim light");
+    await tick();
 });
 
 test("restore preserves invalid ID and refresh updates renamed display label", async () => {
