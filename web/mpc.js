@@ -124,6 +124,7 @@ function install(node) {
     function layout() {
         syncButtons();
         widgets.manual_text.hidden = mode() !== "text";
+        widgets.embellishment.hidden = mode() !== "preset";
         for (const name of CONFIG) {
             widgets[name].hidden = !fileMode() ||
                 (name === "wildcard_collection" && mode() !== "wildcard") ||
