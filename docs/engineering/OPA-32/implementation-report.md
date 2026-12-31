@@ -46,3 +46,21 @@ Both 90% MUST and 95% SHOULD gates met locally. Existing Linux/Windows CI remain
 5. Review implementation and architecture changes before accepting the feature.
 
 No claim of live-host verification for OPA-32. Independent review of both documentation and code is required.
+
+## Independent review remediation — 2026-12-31
+
+Codex reviewed the original node head `bcd54d86` and architecture head `8899b16`, identifying two P2 implementation defects and one equivalent cross-repository architecture finding.
+
+| Finding | Remediation |
+| --- | --- |
+| [Node: punctuation-only no-op](https://github.com/opalfruitai/ComfyUI-OpalFruit/pull/8#discussion_r5110600040) and [architecture consistency](https://github.com/opalfruitai/knowledge/pull/6#discussion_r5110605458) | Test meaningful content against the complete boundary-mark set before composing any sentence; mixed whitespace and punctuation runs now contribute nothing. Preserve the original preset exactly for an empty normalized result. Document the exact boundary set and mixed examples. |
+| [Node: trailing separators before closers](https://github.com/opalfruitai/ComfyUI-OpalFruit/pull/8#discussion_r5110600055) | Reduce repeated marks, then replace terminal comma/semicolon/colon with a period in place, preserving closing straight/curly quotes and brackets. Existing terminal sentence marks take precedence. No rewriting of preset content or ordinary internal punctuation. |
+
+Two new regression tests were added before remediation: 14 failing subtests reproduced the defects on original code; the corrected implementation passes both groups, including mixed punctuation-only lines, interleaved valid lines, nested closers, existing terminal marks and exact preset output/seed preservation. README, brief and architecture amended to match. Frontend implementation, input schema, selection, RNG and library files are unchanged.
+
+Local results after remediation (Python 3.12.16, coverage.py 7.18.1, Node.js v24.24.0):
+
+- Python full suite: 70 run, 68 passed, two Windows-only skips.
+- Python statement coverage: 228/232 = 98.28%; branch coverage: 95/98 = 96.94%.
+- JavaScript syntax/coverage: 10 passed; 100% lines, 95.60% branches, 96.88% functions.
+- Both coverage targets met. Remote CI and independent re-review requested on the revised heads; real ComfyUI acceptance still outstanding.

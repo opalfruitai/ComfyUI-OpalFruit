@@ -190,6 +190,7 @@ def append_paragraph(prompt_in, contribution):
 _SENTENCE_END = re.compile(r"""[.!?…]["'”’)\]}]*$""")
 _PRESET_BOUNDARY = re.compile(r"""[.!?…,;:]["'”’)\]}]*$""")
 _REPEATED_MARKS = re.compile(r"""[.!?…,;:]{2,}(?=["'”’)\]}]*(?:\s|$))""")
+_TRAILING_SEPARATOR = re.compile(r"""[,;:]+(?=["'”’)\]}]*$)""")
 _SPACE_BEFORE_MARK = re.compile(r"""\s+([.!?…,;:])(?=\s|[.!?…,;:"'”’)\]}]|$)""")
 
 
@@ -200,12 +201,14 @@ def normalize_embellishment(text):
     sentences = []
     for raw in text.splitlines():
         line = " ".join(raw.split())
-        line = _SPACE_BEFORE_MARK.sub(r"\1", line).rstrip(",;:")
-        if not line.strip(" .!?…"):
+        line = _SPACE_BEFORE_MARK.sub(r"\1", line)
+        if not line.strip(" .!?…,;:"):
             continue
         line = _REPEATED_MARKS.sub(
             lambda match: match.group().rstrip(",;:")[-1]
             if match.group().rstrip(",;:") else match.group()[-1], line)
+        # Replace a trailing separator in place, retaining any closing punctuation.
+        line = _TRAILING_SEPARATOR.sub(".", line)
         if not _SENTENCE_END.search(line):
             line += "."
         sentences.append(line)

@@ -196,6 +196,39 @@ class MPCTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Embellishment must be text"):
             mpc.normalize_embellishment(None)
 
+    def test_embellishment_mixed_punctuation_only_is_noop(self):
+        original = self.run_mode("preset", prompt_in="Subject  \n", seed_in=37)
+        for raw in (".;.", ". ; .", "!?;!", ".,:", ",;:…?!", "  , : ;  ",
+                    ". ; .\n!?;!\n ,;:"):
+            with self.subTest(raw=raw):
+                self.assertEqual(mpc.normalize_embellishment(raw), "")
+                self.assertEqual(mpc.embellish_preset("  Original preset.  \n", raw),
+                                 "  Original preset.  \n")
+                self.assertEqual(self.run_mode("preset", prompt_in="Subject  \n",
+                                               seed_in=37, embellishment=raw), original)
+        self.assertEqual(mpc.normalize_embellishment(".;.\nSoft light\n!?;!"), "Soft light.")
+
+    def test_embellishment_trailing_separator_before_closers(self):
+        cases = (
+            ('"Soft light,"', '"Soft light."'),
+            ("(Soft light;)", "(Soft light.)"),
+            ("[Soft light:]", "[Soft light.]"),
+            ("{Soft light,;:}", "{Soft light.}"),
+            ("“Warm haze;”", "“Warm haze.”"),
+            ("‘Warm haze,’", "‘Warm haze.’"),
+            ('("Soft light:,")', '("Soft light.")'),
+            ('("Soft light!;")', '("Soft light!")'),
+            ('"Soft light,"\nCrisp shadows', '"Soft light." Crisp shadows.'),
+            ('"Soft light!"', '"Soft light!"'),
+            ('"Soft light"', '"Soft light".'),
+            ("(f/2.8)", "(f/2.8)."),
+        )
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(mpc.normalize_embellishment(raw), expected)
+                self.assertEqual(mpc.embellish_preset("Original preset.", raw),
+                                 "Original preset. " + expected)
+
     def test_embellishment_preserves_preset_and_paragraph_boundary(self):
         original_bytes = self.yaml.read_bytes()
         original = self.run_mode("preset", prompt_in="Subject  \n", seed_in=37)

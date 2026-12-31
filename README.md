@@ -46,7 +46,7 @@ Every successful node advances the incoming seed by 100, wrapping modulo 2⁶⁴
 
 ### Preset Embellishment
 
-In Preset mode, use the optional **Embellishment** multiline field beneath the preset selector to add details to any selected preset. The field starts empty; an empty or whitespace/punctuation-only value leaves the previous preset output exactly unchanged. It is saved per node and retained when changing presets, selectors, modes or refreshing the library. Clear it to return to the unmodified preset. It is hidden and ignored in all other modes.
+In Preset mode, use the optional **Embellishment** multiline field beneath the preset selector to add details to any selected preset. The field starts empty; an empty value or one containing only whitespace and boundary marks (`.`, `!`, `?`, `…`, `,`, `;`, `:`) leaves the previous preset output exactly unchanged, even for mixed runs such as `.;.`. It is saved per node and retained when changing presets, selectors, modes or refreshing the library. Clear it to return to the unmodified preset. It is hidden and ignored in all other modes.
 
 Example: choose **Golden Hour** (from the lighting fixture), then enter:
 
@@ -67,7 +67,7 @@ With embellishment:
 Warm, low-angle sunlight with soft elongated shadows. A gentle golden rim light. Soft haze in the distance!
 ```
 
-Each nonblank detail line is trimmed, internal whitespace collapsed, and treated as a sentence. Boundary punctuation is cleaned: repeated marks reduce to the last sentence mark (or last separator), trailing comma/semicolon/colon becomes a period, and missing terminal punctuation gets a period. Existing sentence punctuation (including before closing quotes/brackets) is retained. Join with a single space. This is not a grammar checker: spelling, case, ordinary internal punctuation, and unpunctuated prose within a line are not rewritten. If the original preset lacks terminal punctuation, a period and space are inserted before embellishment; a preset ending in a continuation comma/colon/semicolon gets a space only. No library text is changed. The result stays within the same paragraph; seed advancement and selection are unchanged.
+Each nonblank detail line is trimmed, internal whitespace collapsed, and treated as a sentence. Boundary punctuation is cleaned: repeated marks reduce to the last sentence mark (or last separator), trailing comma/semicolon/colon becomes a period in place (also before closing quotes/brackets, e.g. `(Soft light;)` → `(Soft light.)`), and missing terminal punctuation gets a period. Existing sentence punctuation (including before closing quotes/brackets) is retained. Join with a single space. This is not a grammar checker: spelling, case, ordinary internal punctuation, and unpunctuated prose within a line are not rewritten. If the original preset lacks terminal punctuation, a period and space are inserted before embellishment; a preset ending in a continuation comma/colon/semicolon gets a space only. No library text is changed. The result stays within the same paragraph; seed advancement and selection are unchanged.
 
 Old v0.2.0 API prompts can omit the optional field; old widget positions are unchanged and the new field defaults to empty. Save/reload on the real host still requires acceptance. The input has dynamic prompt expansion disabled.
 
