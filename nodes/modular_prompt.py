@@ -177,6 +177,21 @@ def discover(root, mode, library="", category="", subcategory="", collection="")
     return result
 
 
+def wildcard_pool(root, library, category, subcategory, collection=""):
+    """Return ordered wildcard entries and source bytes for one or all collections."""
+    names = [collection] if collection else _children(root, (library, category, subcategory), EXTENSIONS["wildcard"])
+    if not names:
+        raise ValueError(f"MPC wildcard subcategory {subcategory!r}: no usable .txt collections found.")
+    pool, sources = [], []
+    for name in names:
+        data = collection_bytes(root, "wildcard", library, category, subcategory, name)
+        pool.extend(parse_collection(data, "wildcard", "/".join((library, category, subcategory, name))))
+        sources.append((name, data))
+    if not pool:
+        raise ValueError(f"MPC wildcard subcategory {subcategory!r}: no usable entries found.")
+    return pool, sources
+
+
 def append_paragraph(prompt_in, contribution):
     contribution = contribution.strip()
     if not contribution:
@@ -240,10 +255,11 @@ def construct_prompt(prompt_in="", seed_in=0, mode="off", manual_text="",
         if root is None:
             root = library_root()
         collection = wildcard_collection if mode == "wildcard" else preset_collection
-        entries = _entries(root, mode, library, category, subcategory, collection)
         if mode == "wildcard":
+            entries, _ = wildcard_pool(root, library, category, subcategory, collection)
             contribution = entries[random.Random(seed_in).randrange(len(entries))]
         else:
+            entries = _entries(root, mode, library, category, subcategory, collection)
             selected = next((entry for entry in entries if entry["id"] == preset_id), None)
             if selected is None:
                 raise ValueError(f"MPC collection {collection!r}: select an existing preset ID; got {preset_id!r}.")
@@ -294,6 +310,13 @@ class ModularPromptConstruction:
             return float("nan")
         collection = wildcard_collection if mode == "wildcard" else preset_collection
         try:
+            if mode == "wildcard" and not collection:
+                _, sources = wildcard_pool(library_root(), library, category, subcategory)
+                digest = hashlib.sha256()
+                for name, data in sources:
+                    digest.update(name.encode("utf-8")); digest.update(bytes([0]))
+                    digest.update(data); digest.update(bytes([0]))
+                return digest.hexdigest()
             return hashlib.sha256(collection_bytes(
                 library_root(), mode, library, category, subcategory, collection
             )).hexdigest()

@@ -394,3 +394,40 @@ class MPCTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MPCWildcardPoolTests(MPCTests):
+    def test_unselected_wildcard_combines_all_collections_in_sorted_order(self):
+        (self.directory / "amber.txt").write_text("amber one\namber two\n")
+        (self.directory / "zinc.txt").write_text("zinc one\n")
+        pool, sources = mpc.wildcard_pool(self.root, "default", "lighting", "natural")
+        self.assertEqual([name for name, _ in sources], ["amber.txt", "daylight.txt", "zinc.txt"])
+        expected = pool[random.Random(1234).randrange(len(pool))]
+        result, seed = self.run_mode("wildcard", seed_in=1234, wildcard_collection="")
+        self.assertEqual(result, expected)
+        self.assertEqual(seed, 1334)
+
+    def test_explicit_wildcard_collection_remains_restricted(self):
+        (self.directory / "amber.txt").write_text("only amber\n")
+        for seed in range(20):
+            result, _ = self.run_mode("wildcard", seed_in=seed, wildcard_collection="amber.txt")
+            self.assertEqual(result, "only amber")
+
+    def test_unselected_wildcard_cache_tracks_every_collection(self):
+        (self.directory / "amber.txt").write_text("amber\n")
+        def fingerprint():
+            return mpc.ModularPromptConstruction.IS_CHANGED(mode="wildcard", library="default", category="lighting", subcategory="natural", wildcard_collection="")
+        first = fingerprint()
+        (self.directory / "amber.txt").write_text("changed amber\n")
+        second = fingerprint()
+        self.assertNotEqual(first, second)
+        (self.directory / "zinc.txt").write_text("zinc\n")
+        self.assertNotEqual(second, fingerprint())
+        (self.directory / "zinc.txt").unlink()
+        self.assertNotEqual(second, fingerprint())
+
+    def test_unselected_wildcard_without_collections_is_actionable(self):
+        for path in self.directory.glob("*.txt"):
+            path.unlink()
+        with self.assertRaisesRegex(ValueError, "no usable .txt collections"):
+            self.run_mode("wildcard", wildcard_collection="")
