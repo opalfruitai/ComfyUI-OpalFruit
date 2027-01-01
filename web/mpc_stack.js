@@ -116,8 +116,11 @@ function install(node) {
         if(!w.enabled.value){render();return;}
         render();
         try {
-            const query=new URLSearchParams({library:w.library.value,category:w.category.value,stack:w.stack.value});
-            const response=await api.fetchApi("/opalfruit/mpc/stack?"+query);
+            const response=await api.fetchApi("/opalfruit/mpc/stack", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({library:w.library.value,category:w.category.value,stack:w.stack.value}),
+            });
             if(!response.ok)throw new Error("HTTP "+response.status);
             const next=await response.json();
             if(id!==generation)return;

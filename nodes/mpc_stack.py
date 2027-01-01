@@ -168,10 +168,19 @@ def register_stack_routes():
         return
     from aiohttp import web
 
-    @instance.routes.get("/opalfruit/mpc/stack")
+    @instance.routes.post("/opalfruit/mpc/stack")
     async def route(request):
-        result = await asyncio.to_thread(discover_stack, mpc.library_root(),
-                                         request.query.get("library", ""), request.query.get("category", ""),
-                                         request.query.get("stack", "[]"))
+        # Keep the serialized stack out of the HTTP request line.
+        try:
+            payload = await request.json()
+            if not isinstance(payload, dict):
+                raise ValueError("Expected a JSON object")
+            args = [payload.get(name, default) for name, default in
+                    (("library", ""), ("category", ""), ("stack", "[]"))]
+            if not all(isinstance(value, str) for value in args):
+                raise ValueError("Library, category and stack must be strings")
+        except (ValueError, TypeError, RecursionError) as exc:
+            return web.json_response({"error": f"Invalid MPC stack discovery request: {exc}"}, status=400)
+        result = await asyncio.to_thread(discover_stack, mpc.library_root(), *args)
         return web.json_response(result)
     instance._opalfruit_stack_route = True
