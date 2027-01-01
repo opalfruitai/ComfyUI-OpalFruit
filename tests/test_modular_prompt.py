@@ -396,7 +396,6 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class MPCWildcardPoolTests(MPCTests):
     def test_unselected_wildcard_combines_all_collections_in_sorted_order(self):
         (self.directory / "amber.txt").write_text("amber one\namber two\n")
         (self.directory / "zinc.txt").write_text("zinc one\n")
