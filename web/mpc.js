@@ -164,6 +164,16 @@ function install(node) {
                 setChoices("subcategory", data.subcategories),
                 setChoices(collectionWidget, data.collections),
             ];
+            // Avoid an unnecessary collection choice when the selected
+            // subcategory has exactly one available collection. Invoke the
+            // normal widget callback so dependent preset IDs and refresh
+            // behaviour follow the same path as a manual selection.
+            if (value(collectionWidget) === "" && data.collections.length === 1) {
+                const onlyCollection = data.collections[0];
+                widgets[collectionWidget].value = onlyCollection;
+                widgets[collectionWidget].callback?.(onlyCollection);
+                return;
+            }
             if (selectedMode === "preset") {
                 stale.push(setChoices("preset_id", data.presets.map(p => p.id),
                     new Map(data.presets.map(p => [p.id, p.name]))));
