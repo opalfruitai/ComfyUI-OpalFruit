@@ -20,6 +20,10 @@ def inventory(root, library, category, subcategory):
             formats[mode] = name
     return result
 
+def canonical_identity(subcategory, collection):
+    return (subcategory.casefold(), collection.casefold())
+
+
 def decode_stack(stack):
     try:
         rows = json.loads(stack)
@@ -35,7 +39,7 @@ def decode_stack(stack):
         offset = row["offset"]
         if type(offset) is not int or not 0 <= offset < 100 or offset in offsets:
             raise ValueError("MPC stack offsets must be unique integers 0–99")
-        identity = (sub.casefold(), stem.casefold())
+        identity = canonical_identity(sub, stem)
         if identity in identities:
             raise ValueError("Duplicate MPC stack collection")
         if not isinstance(row["mode"], str) or row["mode"] not in mpc.MODES or row["mode"] == "text" or not isinstance(row["preset_id"], str):
@@ -130,11 +134,14 @@ class MPCStackBuilder:
         except (ValueError, OSError, RuntimeError):
             return float("nan")
 
-def discover_stack(root, library="", category=""):
-    result = {"libraries": [], "categories": [], "collections": [], "error": ""}
+def discover_stack(root, library="", category="", stack="[]"):
+    result = {"libraries": [], "categories": [], "collections": [], "identities": [], "error": ""}
     try:
         if not mpc._checked_path(root).is_dir():
             raise ValueError("MPC library directory is missing")
+        result["identities"] = [{"subcategory": row["subcategory"], "collection": row["collection"],
+                                 "identity": canonical_identity(row["subcategory"], row["collection"])}
+                                for row in decode_stack(stack)]
         result["libraries"] = mpc._children(root)
         if library not in result["libraries"]:
             return result
@@ -143,7 +150,8 @@ def discover_stack(root, library="", category=""):
             return result
         for sub in mpc._children(root, (library, category)):
             for stem, formats in inventory(root, library, category, sub).items():
-                result["collections"].append({"subcategory": sub, "collection": stem, "formats": formats})
+                result["collections"].append({"subcategory": sub, "collection": stem, "formats": formats,
+                                              "identity": canonical_identity(sub, stem)})
     except (ValueError, OSError, RuntimeError) as exc:
         result["error"] = str(exc)
     return result
@@ -163,6 +171,7 @@ def register_stack_routes():
     @instance.routes.get("/opalfruit/mpc/stack")
     async def route(request):
         result = await asyncio.to_thread(discover_stack, mpc.library_root(),
-                                         request.query.get("library", ""), request.query.get("category", ""))
+                                         request.query.get("library", ""), request.query.get("category", ""),
+                                         request.query.get("stack", "[]"))
         return web.json_response(result)
     instance._opalfruit_stack_route = True

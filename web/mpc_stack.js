@@ -7,7 +7,7 @@ export function allocateOffset(rows) {
     throw new Error("Stack is full");
 }
 export function identity(row) {
-    return JSON.stringify([row.subcategory.toLowerCase(), row.collection.toLowerCase()]);
+    return JSON.stringify([row.subcategory, row.collection]);
 }
 function install(node) {
     const w = Object.fromEntries(node.widgets.map(widget => [widget.name, widget]));
@@ -19,7 +19,7 @@ function install(node) {
     const widget = node.addDOMWidget("Stack controls", "mpc-stack-controls", panel,
         {serialize:false, hideOnZoom:false, getMinHeight:()=>Math.min(700, Math.max(120, panel.scrollHeight))});
     widget.serialize = false;
-    let generation = 0, inventory = {libraries:[], categories:[], collections:[]}, error = "";
+    let generation = 0, loading = true, inventory = {libraries:[], categories:[], collections:[]}, error = "";
     let sub = "", collection = "";
     const presets = new Map();
     const rows = () => {
@@ -37,7 +37,7 @@ function install(node) {
             node.graph?.incrementVersion();
         }
     }
-    function save(data) { write("stack", JSON.stringify(data)); render(); void refresh(); }
+    function save(data) { loading=true; write("stack", JSON.stringify(data)); void refresh(); }
     function element(tag, text, parent) {
         const e = document.createElement(tag);
         if (text) e.textContent = text;
@@ -97,7 +97,9 @@ function install(node) {
             }
             if(row.mode!=="off"&&!formats[row.mode]) element("div","Missing active collection format",group);
         });
-        const available=inventory.collections.filter(c=>!data.some(r=>identity(r)===identity(c)));
+        const canonical = new Map([...(inventory.identities??[]), ...inventory.collections].map(c=>[identity(c), JSON.stringify(c.identity)]));
+        const occupied = new Set(data.map(r=>canonical.get(identity(r))));
+        const available=loading || occupied.has(undefined) ? [] : inventory.collections.filter(c=>!occupied.has(canonical.get(identity(c))));
         select(panel,"Add subcategory",sub,pairs([...new Set(available.map(c=>c.subcategory))]),v=>{sub=v;collection="";render();});
         select(panel,"Collection",collection,pairs(available.filter(c=>c.subcategory===sub).map(c=>c.collection)),v=>{collection=v;render();});
         const chosen=available.find(c=>c.subcategory===sub&&c.collection===collection);
@@ -110,9 +112,11 @@ function install(node) {
     }
     async function refresh() {
         const id=++generation;
+        loading=true;
         if(!w.enabled.value){render();return;}
+        render();
         try {
-            const query=new URLSearchParams({library:w.library.value,category:w.category.value});
+            const query=new URLSearchParams({library:w.library.value,category:w.category.value,stack:w.stack.value});
             const response=await api.fetchApi("/opalfruit/mpc/stack?"+query);
             if(!response.ok)throw new Error("HTTP "+response.status);
             const next=await response.json();
@@ -129,6 +133,7 @@ function install(node) {
             if(id!==generation)return;
             presets.clear();for(const [key,value] of results)presets.set(key,value);
         }catch(e){if(id!==generation)return;error=e.message;}
+        loading=Boolean(error);
         render();
     }
     const old=w.enabled.callback;
