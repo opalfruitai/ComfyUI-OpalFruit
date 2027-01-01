@@ -3,7 +3,6 @@ import asyncio
 import hashlib
 import json
 import random
-import re
 from pathlib import Path
 from . import modular_prompt as mpc
 
@@ -12,6 +11,9 @@ def inventory(root, library, category, subcategory):
     for mode, ext in mpc.EXTENSIONS.items():
         for name in mpc._children(root, (library, category, subcategory), ext):
             stem = Path(name).stem
+            mpc._component(stem)
+            if any(key.casefold() == stem.casefold() and key != stem for key in result):
+                raise ValueError(f"Ambiguous case-variant MPC collection {stem!r}")
             formats = result.setdefault(stem, {})
             if mode in formats:
                 raise ValueError(f"Ambiguous MPC collection {stem!r} ({mode})")
@@ -33,11 +35,12 @@ def decode_stack(stack):
         offset = row["offset"]
         if type(offset) is not int or not 0 <= offset < 100 or offset in offsets:
             raise ValueError("MPC stack offsets must be unique integers 0–99")
-        if (sub, stem) in identities:
+        identity = (sub.casefold(), stem.casefold())
+        if identity in identities:
             raise ValueError("Duplicate MPC stack collection")
-        if row["mode"] not in mpc.MODES or row["mode"] == "text" or not isinstance(row["preset_id"], str):
+        if not isinstance(row["mode"], str) or row["mode"] not in mpc.MODES or row["mode"] == "text" or not isinstance(row["preset_id"], str):
             raise ValueError("Invalid MPC stack entry mode or preset ID")
-        identities.add((sub, stem))
+        identities.add(identity)
         offsets.add(offset)
     return rows
 
@@ -61,7 +64,7 @@ def join_contributions(parts):
         if not part.strip(" .!?…,;:"):
             continue
         if result:
-            result = mpc.embellish_preset(result, part)
+            result += (" " if mpc._PRESET_BOUNDARY.search(result) else ". ") + part
         else:
             result = part
     return result
@@ -130,6 +133,8 @@ class MPCStackBuilder:
 def discover_stack(root, library="", category=""):
     result = {"libraries": [], "categories": [], "collections": [], "error": ""}
     try:
+        if not mpc._checked_path(root).is_dir():
+            raise ValueError("MPC library directory is missing")
         result["libraries"] = mpc._children(root)
         if library not in result["libraries"]:
             return result
