@@ -170,8 +170,18 @@ function install(node) {
             // behaviour follow the same path as a manual selection.
             if (value(collectionWidget) === "" && data.collections.length === 1) {
                 const onlyCollection = data.collections[0];
-                widgets[collectionWidget].value = onlyCollection;
-                widgets[collectionWidget].callback?.(onlyCollection);
+                const widget = widgets[collectionWidget];
+                const previous = widget.value;
+                widget.value = onlyCollection;
+                // Do not rely on a programmatic widget callback to initiate
+                // discovery: some ComfyUI widget implementations only notify
+                // on user interaction. Update graph state and explicitly fetch
+                // the selected collection so preset IDs are populated.
+                node.onWidgetChanged?.(collectionWidget, onlyCollection, previous, widget);
+                node.graph?.incrementVersion?.();
+                last = Object.fromEntries(CONFIG.map(name => [name, value(name)]));
+                node.setDirtyCanvas(true, true);
+                void refresh();
                 return;
             }
             if (selectedMode === "preset") {
