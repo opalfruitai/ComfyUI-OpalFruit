@@ -146,8 +146,8 @@ function install(node) {
         const enabled = Boolean(w.enabled.value);
         const modeRow = el("div", panel);
         Object.assign(modeRow.style,{display:"flex",gap:"4px",width:"100%"});
-        button(modeRow,"On",()=>setEnabled(true),{active:enabled});
         button(modeRow,"Off",()=>setEnabled(false),{active:!enabled});
+        button(modeRow,"On",()=>setEnabled(true),{active:enabled});
         if (!enabled) {
             const note = el("div",panel,"Department disabled — stack configuration is retained.");
             note.style.cssText += ";font-size:10px;color:var(--descrip-text, #999);padding:3px";
@@ -209,7 +209,10 @@ function install(node) {
         const available=loading||occupied.has(undefined)?[]:inventory.collections.filter(c=>!occupied.has(canonicalMap.get(identity(c))));
         const add=section(panel,"Add subcategory");
         select(add,"Subcategory",addSubcategory,pairs([...new Set(available.map(c=>c.subcategory))]),value=>{
-            addSubcategory=value;addCollection="";render();
+            addSubcategory=value;
+            const matches=available.filter(c=>c.subcategory===value);
+            addCollection=matches.length===1?matches[0].collection:"";
+            render();
         });
         select(add,"Collection",addCollection,pairs(available.filter(c=>c.subcategory===addSubcategory).map(c=>c.collection)),value=>{
             addCollection=value;render();
