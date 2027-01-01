@@ -18,7 +18,7 @@ function install(node) {
     const widgets = Object.fromEntries((node.widgets ?? []).map(w => [w.name, w]));
     if (!widgets.mode || node.__opalfruitMpcInstalled) return;
     node.__opalfruitMpcInstalled = true;
-    const value = name => widgets[name].value;
+    const value = name => widgets[name].value ?? "";
     const mode = () => value("mode");
     const fileMode = () => DATA_MODES.includes(mode());
     let requestId = 0;
@@ -91,7 +91,7 @@ function install(node) {
     // invalid current value stays visible and serializable until corrected.
     function setChoices(name, choices, labels = new Map()) {
         const widget = widgets[name];
-        const current = widget.value;
+        const current = value(name);
         const valid = new Set(choices);
         const stale = current !== "" && !valid.has(current);
         widget.options.values = ["", ...choices.filter(v => v !== "")];
@@ -164,6 +164,36 @@ function install(node) {
                 setChoices("subcategory", data.subcategories),
                 setChoices(collectionWidget, data.collections),
             ];
+            // Select the only real collection for a valid, fully selected
+            // hierarchy. A missing value can also be null/undefined on
+            // restored native combo widgets; never replace a saved stale ID.
+            if (!data.error && value("library") && value("category") &&
+                value("subcategory") && !stale.slice(0, 3).some(Boolean) &&
+                value(collectionWidget) === "" && data.collections.length === 1) {
+                const onlyCollection = data.collections[0];
+                const widget = widgets[collectionWidget];
+                const previous = widget.value;
+                // Treat this as inventory completion, not a manual change
+                // to a previously selected collection. Retain restored IDs.
+                last[collectionWidget] = onlyCollection;
+                if (typeof widget.setValue === "function") {
+                    widget.setValue(onlyCollection, { node });
+                } else {
+                    widget.value = onlyCollection;
+                    widget.callback?.(onlyCollection);
+                    node.onWidgetChanged?.(collectionWidget, onlyCollection, previous, widget);
+                    node.graph?.incrementVersion?.();
+                }
+                if (value(collectionWidget) !== onlyCollection) {
+                    showStatus("Unable to select collection automatically; select it manually.");
+                    layout();
+                    return;
+                }
+                // The normal callback starts discovery synchronously. Only
+                // start another request if the host did not invoke it.
+                if (id === requestId) void refresh();
+                return;
+            }
             if (selectedMode === "preset") {
                 stale.push(setChoices("preset_id", data.presets.map(p => p.id),
                     new Map(data.presets.map(p => [p.id, p.name]))));
@@ -227,3 +257,4 @@ app.registerExtension({
         };
     },
 });
+

@@ -4,11 +4,15 @@ from .nodes.yaml_expressions import YAMLExpressionLoader, YAMLExpressionExtracto
 from .nodes.image_contact_sheet import ImageContactSheet
 from .nodes.modular_prompt import ModularPromptConstruction, register_routes
 
+from .nodes.mpc_stack import MPCStackBuilder, register_stack_routes
+
 WEB_DIRECTORY = "./web"
 register_routes()
+register_stack_routes()
 
 
 NODE_CLASS_MAPPINGS = {
+    "OpalFruitMPCStackBuilder": MPCStackBuilder,
     "OpalFruitYAMLExpressionLoader": YAMLExpressionLoader,
     "OpalFruitYAMLExpressionExtractor": YAMLExpressionExtractor,
     "OpalFruitImageContactSheet": ImageContactSheet,
@@ -16,6 +20,7 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "OpalFruitMPCStackBuilder": "MPC Stack Builder (OpalFruit)",
     "OpalFruitYAMLExpressionLoader": "YAML Expression Loader",
     "OpalFruitYAMLExpressionExtractor": "YAML Expression Extractor",
     "OpalFruitImageContactSheet": "Image Contact Sheet",

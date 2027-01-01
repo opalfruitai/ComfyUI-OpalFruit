@@ -386,3 +386,81 @@ test("incomplete nodes are ignored", async () => {
     assert.equal(incomplete.w("Refresh"), undefined);
     await tick();
 });
+
+
+test("sole collection auto-selects through native setter, fetches presets and persists", async () => {
+    const requests = [];
+    handler = async url => {
+        requests.push(url.searchParams.get("collection"));
+        const inventory = data(url.searchParams.get("mode"));
+        if (url.searchParams.get("subcategory") !== "natural") {
+            inventory.collections = [];
+        }
+        if (url.searchParams.get("collection") !== "daylight.yaml") {
+            inventory.presets = [];
+        }
+        return response(inventory);
+    };
+    const node = new FakeNode();
+    const collection = node.w("preset_collection");
+    let setterCalls = 0;
+    collection.setValue = (value, { node: owner }) => {
+        assert.equal(owner, node);
+        setterCalls++;
+        const previous = collection.value;
+        collection.value = value;
+        collection.callback(value, undefined, node);
+        node.onWidgetChanged?.(collection.name, value, previous, collection);
+        node.graph.incrementVersion();
+    };
+    node.onNodeCreated();
+    await tick();
+    node.change("mode", "preset");
+    node.change("category", "lighting");
+    node.change("subcategory", "natural");
+    // Native/legacy workflow representations can also represent no selection
+    // with null rather than the schema's empty string.
+    collection.value = null;
+    await tick();
+    assert.equal(setterCalls, 1);
+    assert.equal(collection.value, "daylight.yaml");
+    assert.equal(requests.at(-1), "daylight.yaml");
+    assert.equal(node.w("preset_id").options.getOptionLabel("golden-hour"), "Golden Hour");
+    assert.equal(node.serialize().widgets_values_named.preset_collection, "daylight.yaml");
+    node.change("preset_id", "golden-hour");
+    await tick();
+    node.w("Refresh").callback();
+    await tick();
+    assert.equal(setterCalls, 1);
+    assert.equal(node.w("preset_id").value, "golden-hour");
+});
+
+test("sole collection fallback, absent hierarchy, multiple choices and stale selections", async () => {
+    let collections = ["daylight.yaml"];
+    handler = async url => response({
+        ...data(url.searchParams.get("mode")),
+        collections: url.searchParams.get("subcategory") === "natural" ? collections : [],
+    });
+    const node = createNode();
+    await tick();
+    node.change("mode", "preset");
+    await tick();
+    assert.equal(node.w("preset_collection").value, "");
+    node.change("category", "lighting");
+    node.change("subcategory", "natural");
+    await tick();
+    assert.equal(node.w("preset_collection").value, "daylight.yaml");
+    collections = ["daylight.txt", "studio.txt"];
+    node.change("mode", "wildcard");
+    await tick();
+    assert.equal(node.w("wildcard_collection").value, "");
+    collections = ["daylight.txt"];
+    node.w("Refresh").callback();
+    await tick();
+    assert.equal(node.w("wildcard_collection").value, "daylight.txt");
+    collections = ["new.yaml"];
+    node.change("mode", "preset");
+    await tick();
+    assert.equal(node.w("preset_collection").value, "daylight.yaml");
+    assert.match(node.w("Library status").value, /Missing/);
+});
