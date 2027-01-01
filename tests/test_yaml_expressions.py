@@ -373,7 +373,7 @@ class YAMLExpressionTests(unittest.TestCase):
         sys.modules[spec.name] = module
         self.addCleanup(sys.modules.pop, spec.name)
         spec.loader.exec_module(module)
-        self.assertEqual(len(module.NODE_CLASS_MAPPINGS), 4)
+        self.assertEqual(len(module.NODE_CLASS_MAPPINGS), 5)
         self.assertEqual(
             module.NODE_CLASS_MAPPINGS.keys(), module.NODE_DISPLAY_NAME_MAPPINGS.keys()
         )

@@ -295,11 +295,15 @@ class MPCTests(unittest.TestCase):
                 self.assertEqual(result, ("exact seed\n\nlinked seed", second_seed))
 
     def test_paths(self):
-        for bad in ("", ".", "..", "../outside.txt", "/tmp/a.txt", "C:\\a.txt",
+        # Empty/None wildcard selectors now intentionally mean "sample across
+        # every collection in this subcategory"; non-empty invalid names remain rejected.
+        for bad in (".", "..", "../outside.txt", "/tmp/a.txt", "C:\\a.txt",
                     "C:a.txt", "nested/a.txt", ".hidden.txt", "a.txt ", "a.txt.", "a\0.txt",
-                    "wrong.yaml", "missing.txt", None):
+                    "wrong.yaml", "missing.txt"):
             with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "MPC collection"):
                 self.run_mode("wildcard", wildcard_collection=bad)
+        self.assertTrue(self.run_mode("wildcard", wildcard_collection="")[0])
+        self.assertTrue(self.run_mode("wildcard", wildcard_collection=None)[0])
         (self.directory / "folder.txt").mkdir()
         with self.assertRaisesRegex(ValueError, "regular file"):
             self.run_mode("wildcard", wildcard_collection="folder.txt")
