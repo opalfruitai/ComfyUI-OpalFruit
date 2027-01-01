@@ -17,7 +17,7 @@ function install(node) {
 
     // Persisted backend widgets remain the single source of truth. The visible
     // controls are a compact, theme-aware presentation of those values.
-    for ( (const name of ["enabled", "library", "category", "stack", "embellishment"]) )
+    for (const name of ["enabled", "library", "category", "stack", "embellishment"])
         w[name].hidden = true;
 
     const panel = document.createElement("div");
