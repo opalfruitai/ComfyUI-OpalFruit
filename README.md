@@ -14,8 +14,17 @@ No models, no GPU code, and no external controller are required. It works with a
 | YAML Expression Extractor | Takes one item from that list and splits it into the `expression` and `prompt` strings your generation nodes consume | `OpalFruit/YAML` |
 | Image Contact Sheet | Stitches every image in a folder into a single labelled grid PNG, handy as a "look at all my results" page | `OpalFruit/Image` |
 | Modular Prompt Construction (OpalFruit) | Appends one optional prompt paragraph from text, a seeded wildcard or a named preset | `OpalFruit/Prompt` |
+| MPC Stack Builder (OpalFruit) | Combines multiple independent selections from one creative department into a single prompt paragraph | `OpalFruit/Prompt` |
 
 The two YAML nodes work together as a prompt loop. The Image Contact Sheet is completely independent — you can use it on its own or at the end of any workflow.
+
+## Node: MPC Stack Builder (OpalFruit)
+
+Use one Stack Builder for each creative department that needs multiple independent contributions within a single paragraph (for example, Movement, Gesture and Expression within Action). Unlike chaining several Prompt Builder nodes, a stack reserves one fixed 100-seed department block. Each entry has a persistent offset (0–99), so adding, removing or reordering other entries does not shift its wildcard selection seed. The department always advances the downstream seed by 100, including when disabled.
+
+Select a shared library and category, then add subcategory/collection entries. Each subcategory collection can appear only once in a stack. Choose **Off**, **Wildcard** or **Preset** independently for each entry; Wildcard selects within its explicitly assigned TXT collection, while Preset selects by stable YAML ID. Stack Builder entries always identify a specific collection—there is no cross-collection random pool in this node. Optional department-level Embellishment is appended after the assembled contributions. The node produces one paragraph, separated from the incoming prompt by the usual MPC paragraph boundary.
+
+Use the original Modular Prompt Construction node when you want a single contribution or its free-text mode. In its Wildcard mode, leaving the collection selector empty samples from all TXT collections in the selected subcategory; explicitly selecting a collection restricts the pool to that file. A sole available collection is selected automatically.
 
 ## Installation in ComfyUI Desktop
 
