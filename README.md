@@ -15,8 +15,30 @@ No models, no GPU code, and no external controller are required. It works with a
 | Image Contact Sheet | Stitches every image in a folder into a single labelled grid PNG, handy as a "look at all my results" page | `OpalFruit/Image` |
 | Modular Prompt Construction (OpalFruit) | Appends one optional prompt paragraph from text, a seeded wildcard or a named preset | `OpalFruit/Prompt` |
 | MPC Stack Builder (OpalFruit) | Combines multiple independent selections from one creative department into a single prompt paragraph | `OpalFruit/Prompt` |
+| Danbooru Tag Cleaner | Extracts tags from noisy model output | `OpalFruit/Tagging` |
+| Danbooru Tag Merger | Merges WD14 and Qwen tags, removing exact duplicates | `OpalFruit/Tagging` |
+| Danbooru Tag Batcher | Splits tags into three ordered classification batches | `OpalFruit/Tagging` |
+| Illustrious Tag Formatter | Formats classified tags into an Illustrious prompt | `OpalFruit/Tagging` |
 
 The two YAML nodes work together as a prompt loop. The Image Contact Sheet is completely independent — you can use it on its own or at the end of any workflow.
+
+## Nodes: Danbooru / Illustrious prompt tools
+
+These four nodes were migrated from [ComfyUI-Prompt-Tools](https://github.com/opalfruitai/ComfyUI-Prompt-Tools), source commit `bda4f76f72a73f15eaa74665415f8b33047be8d7`. Their serialized node IDs, input/output contracts and processing behaviour are unchanged. The menu category is now `OpalFruit/Tagging` (formerly `image/tagging`), so all four nodes are discoverable under OpalFruit. They are independent of MPC and need no additional dependencies.
+
+- **Danbooru Tag Cleaner** (`DanbooruTagCleaner`): takes `raw_text` and returns `cleaned_tags` and `audit`. Extracts tag lists from typical Qwen wrappers and binds quoted content to supported text-bearing tags. It does not semantically validate tags.
+- **Danbooru Tag Merger** (`DanbooruTagMerger`): takes `wd_tags` and `qwen_tags` and returns `merged_tags` and `audit`. Keeps WD14 tags first and removes exact case-insensitive duplicates, preserving first occurrence and order.
+- **Danbooru Tag Batcher** (`DanbooruTagBatcher`): takes `tags` and `batch_size` (default 20, range 1–30). Returns three ordered batches and an audit; overflow is reported in the audit, not returned as a fourth batch.
+- **Illustrious Tag Formatter** (`IllustriousTagFormatter`): takes classified `tag | CATEGORY` lines (optionally separated by `<<<BATCH>>>`) and returns `prompt` and `audit`. Uses the existing category order, quality header and underscore-to-space formatting; reports UNKNOWN, REMOVE and malformed entries.
+
+### Migrating an existing installation
+
+1. Stop ComfyUI and update the existing `ComfyUI-OpalFruit` checkout to a revision containing the migration.
+2. Move the old `ComfyUI-Prompt-Tools` directory **outside** all configured custom-node search paths, retaining a backup. Do not leave both packs active: they register identical node IDs.
+3. Restart ComfyUI and load an existing tag-processing workflow. The saved node types and connections should resolve without replacing nodes. Queue a representative workflow and compare prompt and audit outputs.
+4. Keep the backup until validated. For rollback, stop ComfyUI, restore the prior OpalFruit revision and restore the original Prompt Tools directory before restarting.
+
+The migrated nodes remain MIT-licensed; see [original licence](LICENSES/MIT-Prompt-Tools.txt). The original repository remains available until operational validation and retirement.
 
 ## Node: MPC Stack Builder (OpalFruit)
 
@@ -272,4 +294,4 @@ All tests use temporary files and clean up after themselves.
 
 ## Licence and attribution
 
-Copyright 2026 OpalFruit contributors. Licensed under [Apache 2.0](LICENSE). Maintained by OpalFruit; community contributions are welcome. ComfyUI is a separate project; PyYAML and Pillow retain their respective licences.
+Copyright 2026 OpalFruit contributors. Licensed under [Apache 2.0](LICENSE), except the migrated Prompt Tools module under [MIT](LICENSES/MIT-Prompt-Tools.txt), copyright (c) 2026 castleofbones. Maintained by OpalFruit; community contributions are welcome. ComfyUI is a separate project; PyYAML and Pillow retain their respective licences.

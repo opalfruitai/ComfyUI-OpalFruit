@@ -30,12 +30,12 @@ jobs:
         run: python -m pip install -r requirements.txt "coverage>=7.6,<8"
 
       - name: Run unit tests
-        run: python -m coverage run --branch --include="*/nodes/modular_prompt.py" -m unittest discover -s tests -v
-      - name: Enforce MPC Python statement and branch coverage
+        run: python -m coverage run --branch --include="*/nodes/modular_prompt.py,*/nodes/prompt_tools.py" -m unittest discover -s tests -v
+      - name: Enforce MPC and prompt tools Python coverage per module
         run: |
           python -m coverage report -m
           python -m coverage json -o mpc-coverage.json
-          python -c 'import json; s = json.load(open("mpc-coverage.json"))["totals"]; print(s); assert s["covered_lines"] / s["num_statements"] >= 0.90; assert s["covered_branches"] / s["num_branches"] >= 0.90'
+          python -c 'import json; files = json.load(open("mpc-coverage.json"))["files"]; summaries = [files[p]["summary"] for p in ("nodes/modular_prompt.py", "nodes/prompt_tools.py")]; print(summaries); assert all(s["covered_lines"] / s["num_statements"] >= 0.90 and s["covered_branches"] / s["num_branches"] >= 0.90 for s in summaries)'
 
       - name: Set up Node.js
         uses: actions/setup-node@v7

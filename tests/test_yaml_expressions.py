@@ -373,13 +373,26 @@ class YAMLExpressionTests(unittest.TestCase):
         sys.modules[spec.name] = module
         self.addCleanup(sys.modules.pop, spec.name)
         spec.loader.exec_module(module)
-        self.assertEqual(len(module.NODE_CLASS_MAPPINGS), 5)
+        self.assertEqual(set(module.NODE_CLASS_MAPPINGS), {
+            "OpalFruitMPCStackBuilder", "OpalFruitYAMLExpressionLoader",
+            "OpalFruitYAMLExpressionExtractor", "OpalFruitImageContactSheet",
+            "OpalFruitModularPromptConstruction", "DanbooruTagCleaner",
+            "DanbooruTagMerger", "DanbooruTagBatcher", "IllustriousTagFormatter",
+        })
         self.assertEqual(
             module.NODE_CLASS_MAPPINGS.keys(), module.NODE_DISPLAY_NAME_MAPPINGS.keys()
         )
+        for node_id, title in {
+            "DanbooruTagCleaner": "Danbooru Tag Cleaner",
+            "DanbooruTagMerger": "Danbooru Tag Merger",
+            "DanbooruTagBatcher": "Danbooru Tag Batcher",
+            "IllustriousTagFormatter": "Illustrious Tag Formatter",
+        }.items():
+            self.assertEqual(module.NODE_DISPLAY_NAME_MAPPINGS[node_id], title)
+            self.assertEqual(module.NODE_CLASS_MAPPINGS[node_id].__name__, node_id)
         for node in module.NODE_CLASS_MAPPINGS.values():
             self.assertTrue(callable(getattr(node(), node.FUNCTION)))
-            self.assertIn(node.CATEGORY, ("OpalFruit/YAML", "OpalFruit/Image", "OpalFruit/Prompt"))
+            self.assertIn(node.CATEGORY, ("OpalFruit/YAML", "OpalFruit/Image", "OpalFruit/Prompt", "OpalFruit/Tagging"))
 
 
 if __name__ == "__main__":
