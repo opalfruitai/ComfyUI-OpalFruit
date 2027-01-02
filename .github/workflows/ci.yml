@@ -83,11 +83,11 @@ jobs:
 
           with Path("pyproject.toml").open("rb") as stream:
               version = tomllib.load(stream)["project"]["version"]
-          if not re.fullmatch(r"\\d+\\.\\d+\\.\\d+", version):
+          if not re.fullmatch(r"\d+\.\d+\.\d+", version):
               raise SystemExit(f"Expected a stable X.Y.Z project version, got {version!r}")
           print(f"version={version}")
           with Path(__import__("os").environ["GITHUB_OUTPUT"]).open("a") as output:
-              output.write(f"version={version}\\n")
+              output.write(f"version={version}\n")
 
       - name: Create and push annotated version tag
         env:
