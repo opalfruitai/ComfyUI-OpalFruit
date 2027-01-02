@@ -148,7 +148,7 @@ class ContactSheetIntegrationTests(unittest.TestCase):
             self.assertEqual(module.NODE_CLASS_MAPPINGS[node_id].__name__, node_id)
         for node in module.NODE_CLASS_MAPPINGS.values():
             self.assertTrue(callable(getattr(node(), node.FUNCTION)))
-            self.assertIn(node.CATEGORY, ("OpalFruit/YAML", "OpalFruit/Image", "OpalFruit/Prompt", "image/tagging"))
+            self.assertIn(node.CATEGORY, ("OpalFruit/YAML", "OpalFruit/Image", "OpalFruit/Prompt", "OpalFruit/Tagging"))
 
 
 if __name__ == "__main__":

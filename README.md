@@ -15,16 +15,16 @@ No models, no GPU code, and no external controller are required. It works with a
 | Image Contact Sheet | Stitches every image in a folder into a single labelled grid PNG, handy as a "look at all my results" page | `OpalFruit/Image` |
 | Modular Prompt Construction (OpalFruit) | Appends one optional prompt paragraph from text, a seeded wildcard or a named preset | `OpalFruit/Prompt` |
 | MPC Stack Builder (OpalFruit) | Combines multiple independent selections from one creative department into a single prompt paragraph | `OpalFruit/Prompt` |
-| Danbooru Tag Cleaner | Extracts tags from noisy model output | `image/tagging` |
-| Danbooru Tag Merger | Merges WD14 and Qwen tags, removing exact duplicates | `image/tagging` |
-| Danbooru Tag Batcher | Splits tags into three ordered classification batches | `image/tagging` |
-| Illustrious Tag Formatter | Formats classified tags into an Illustrious prompt | `image/tagging` |
+| Danbooru Tag Cleaner | Extracts tags from noisy model output | `OpalFruit/Tagging` |
+| Danbooru Tag Merger | Merges WD14 and Qwen tags, removing exact duplicates | `OpalFruit/Tagging` |
+| Danbooru Tag Batcher | Splits tags into three ordered classification batches | `OpalFruit/Tagging` |
+| Illustrious Tag Formatter | Formats classified tags into an Illustrious prompt | `OpalFruit/Tagging` |
 
 The two YAML nodes work together as a prompt loop. The Image Contact Sheet is completely independent — you can use it on its own or at the end of any workflow.
 
 ## Nodes: Danbooru / Illustrious prompt tools
 
-These four nodes were migrated from [ComfyUI-Prompt-Tools](https://github.com/opalfruitai/ComfyUI-Prompt-Tools), source commit `bda4f76f72a73f15eaa74665415f8b33047be8d7`. Their serialized node IDs, input/output contracts, menu category and behaviour are unchanged. They are independent of MPC and need no additional dependencies.
+These four nodes were migrated from [ComfyUI-Prompt-Tools](https://github.com/opalfruitai/ComfyUI-Prompt-Tools), source commit `bda4f76f72a73f15eaa74665415f8b33047be8d7`. Their serialized node IDs, input/output contracts and processing behaviour are unchanged. The menu category is now `OpalFruit/Tagging` (formerly `image/tagging`), so all four nodes are discoverable under OpalFruit. They are independent of MPC and need no additional dependencies.
 
 - **Danbooru Tag Cleaner** (`DanbooruTagCleaner`): takes `raw_text` and returns `cleaned_tags` and `audit`. Extracts tag lists from typical Qwen wrappers and binds quoted content to supported text-bearing tags. It does not semantically validate tags.
 - **Danbooru Tag Merger** (`DanbooruTagMerger`): takes `wd_tags` and `qwen_tags` and returns `merged_tags` and `audit`. Keeps WD14 tags first and removes exact case-insensitive duplicates, preserving first occurrence and order.

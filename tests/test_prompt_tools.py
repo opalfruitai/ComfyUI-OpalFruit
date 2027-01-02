@@ -22,7 +22,7 @@ class PromptToolsTests(unittest.TestCase):
                 self.assertEqual(cls.RETURN_NAMES, outputs)
                 self.assertEqual(cls.RETURN_TYPES, ("STRING",) * len(outputs))
                 self.assertEqual(cls.FUNCTION, function)
-                self.assertEqual(cls.CATEGORY, "image/tagging")
+                self.assertEqual(cls.CATEGORY, "OpalFruit/Tagging")
                 for name in inputs:
                     if name != "batch_size":
                         self.assertEqual(schema[name], ("STRING", {"multiline": True, "default": ""}))

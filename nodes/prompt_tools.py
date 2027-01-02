@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 castleofbones
-# Migrated unchanged from opalfruitai/ComfyUI-Prompt-Tools (bda4f76).
+# Migrated from opalfruitai/ComfyUI-Prompt-Tools (bda4f76).
 # See LICENSES/MIT-Prompt-Tools.txt.
 
 import re
@@ -39,7 +39,7 @@ class DanbooruTagCleaner:
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("cleaned_tags", "audit")
     FUNCTION = "clean_tags"
-    CATEGORY = "image/tagging"
+    CATEGORY = "OpalFruit/Tagging"
 
     def clean_tags(self, raw_text):
         if not raw_text or not raw_text.strip():
@@ -256,7 +256,7 @@ class DanbooruTagMerger:
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("merged_tags", "audit")
     FUNCTION = "merge_tags"
-    CATEGORY = "image/tagging"
+    CATEGORY = "OpalFruit/Tagging"
 
     def merge_tags(self, wd_tags, qwen_tags):
         wd_list = self._parse_tags(wd_tags)
@@ -366,7 +366,7 @@ class DanbooruTagBatcher:
     )
 
     FUNCTION = "split_tags"
-    CATEGORY = "image/tagging"
+    CATEGORY = "OpalFruit/Tagging"
 
     def split_tags(self, tags, batch_size):
         tag_list = self._parse_tags(tags)
@@ -477,7 +477,7 @@ class IllustriousTagFormatter:
     RETURN_TYPES = ("STRING", "STRING")
     RETURN_NAMES = ("prompt", "audit")
     FUNCTION = "format_tags"
-    CATEGORY = "image/tagging"
+    CATEGORY = "OpalFruit/Tagging"
 
     def format_tags(self, classified_tags):
         # Convert our safe inter-batch delimiter into real line breaks
